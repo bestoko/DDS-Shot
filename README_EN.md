@@ -15,6 +15,14 @@ A dual-screen screenshot tool for the **ANBERNIC RG DDS**. Tap DDS-Shot to save 
 - ✅ Automatic display detection, persistent settings, Simplified Chinese and English
 - ✅ Local processing without network access or broad storage permissions
 
+## On-device screenshots
+
+These images were captured on an RG DDS. Select any image to view the full 2048 × 2160 PNG.
+
+| Glacier White | Phantom Blue | Basalt Black |
+| :---: | :---: | :---: |
+| [![RG DDS · Glacier White](docs/screenshots/white.png)](docs/screenshots/white.png) | [![RG DDS · Phantom Blue](docs/screenshots/blue.png)](docs/screenshots/blue.png) | [![RG DDS · Basalt Black](docs/screenshots/black.png)](docs/screenshots/black.png) |
+
 ## Compatibility
 
 | Item | Support |
@@ -31,9 +39,8 @@ A dual-screen screenshot tool for the **ANBERNIC RG DDS**. Tap DDS-Shot to save 
 
 ## Installation
 
-1. Download and install `DDS-Shot-v1.1.apk` from [Releases](https://github.com/bestoko/DDS-Shot/releases/latest).
+1. Download and install `DDS-Shot-v1.2.apk` from [Releases](https://github.com/bestoko/DDS-Shot/releases/latest).
 2. Tap **DDS-Shot** and grant access in Shizuku. The first capture starts automatically.
-3. If you have the old `app.ddsshot` test build, uninstall it after verifying the new app. The package name changed, so permissions and settings must be configured again.
 
 ## Usage
 

@@ -145,6 +145,71 @@ public class Main extends Activity {
     }
   }
 
+  // Map the original button relief onto the shell without redrawing any symbols.
+  static void drawKeys(
+      Context ctx,
+      Canvas canvas,
+      int color,
+      String asset,
+      int neutral,
+      float y,
+      float srcX,
+      float dstX,
+      int count,
+      float halfBar)
+      throws IOException {
+    Bitmap keys;
+    try (InputStream in = ctx.getAssets().open(asset)) {
+      keys = BitmapFactory.decodeStream(in);
+    }
+    int base = color == 0 ? 0xeaeaea : color == 1 ? 0x292a30 : 0x465985;
+    float r = Color.red(base) / (float) neutral,
+        g = Color.green(base) / (float) neutral,
+        b = Color.blue(base) / (float) neutral;
+    Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    paint.setColorFilter(
+        new ColorMatrixColorFilter(
+            new float[] {0, r, 0, 0, 0, 0, g, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, 0, 1, 0}));
+    BitmapShader texture = new BitmapShader(keys, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+    paint.setShader(texture);
+    float cy = count == 1 ? 2027 : 1969;
+    float scale = count == 1 ? 1.47f : 1.45f;
+    for (int i = 0; i < count; i++) {
+      float cx = dstX + i * 96;
+      Matrix m = new Matrix();
+      m.setScale(scale, scale);
+      m.postTranslate(cx - (srcX + i * 68) * scale, cy - y * scale);
+      texture.setLocalMatrix(m);
+      // Cover the old rim, then feather only the outside of the new bevel.
+      Paint backing = new Paint(Paint.ANTI_ALIAS_FLAG);
+      backing.setColor(base);
+      for (int d = 0; d < 6; d++) {
+        float radius = 46 - d;
+        backing.setAlpha(40 + d * 43);
+        canvas.drawRoundRect(
+            cx - halfBar - radius,
+            cy - radius,
+            cx + halfBar + radius,
+            cy + radius,
+            radius,
+            radius,
+            backing);
+      }
+      for (int d = 0; d <= 6; d++) {
+        float radius = (count == 1 ? 44 : 42) - d;
+        paint.setAlpha(d == 6 ? 255 : 25 + d * 18);
+        canvas.drawRoundRect(
+            cx - halfBar - radius,
+            cy - radius,
+            cx + halfBar + radius,
+            cy + radius,
+            radius,
+            radius,
+            paint);
+      }
+    }
+  }
+
   static Bitmap compose(Context ctx, Bitmap a, Bitmap b, int color) throws IOException {
     Bitmap shell;
     try (InputStream in = ctx.getAssets().open("frame.png")) {
@@ -189,6 +254,9 @@ public class Main extends Activity {
       button.setShader(face);
       canvas.drawCircle(1683, 1216, 41, button);
     }
+    drawKeys(ctx, canvas, color, "left.png", 60, 44, 50, 268, 2, 0);
+    drawKeys(ctx, canvas, color, "center.png", 54, 38, 76, 1024, 1, 42);
+    drawKeys(ctx, canvas, color, "right.png", 48, 41, 34, 1685, 2, 0);
     canvas.drawBitmap(a, 424, 235, paint);
     canvas.drawBitmap(b, 544, 1216, paint);
     return out;

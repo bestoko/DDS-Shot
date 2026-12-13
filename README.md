@@ -15,6 +15,14 @@
 - ✅ 自动识别双屏，自动保存设置，支持简体中文和英文
 - ✅ 本地合成，无需联网或申请全盘存储权限
 
+## 实机截图
+
+以下三张图均由 RG DDS 实机生成。点击图片可查看 2048 × 2160 原图。
+
+| 冰川白 | 幻影蓝 | 玄武黑 |
+| :---: | :---: | :---: |
+| [![RG DDS · 冰川白](docs/screenshots/white.png)](docs/screenshots/white.png) | [![RG DDS · 幻影蓝](docs/screenshots/blue.png)](docs/screenshots/blue.png) | [![RG DDS · 玄武黑](docs/screenshots/black.png)](docs/screenshots/black.png) |
+
 ## 兼容性
 
 | 项目 | 支持情况 |
@@ -31,9 +39,8 @@
 
 ## 安装
 
-1. 从 [Releases](https://github.com/bestoko/DDS-Shot/releases/latest) 下载并安装 `DDS-Shot-v1.1.apk`。
+1. 从 [Releases](https://github.com/bestoko/DDS-Shot/releases/latest) 下载并安装 `DDS-Shot-v1.2.apk`。
 2. 点「DDS 截图」，在 Shizuku 弹窗中授权。授权后会自动拍摄一次。
-3. 如果之前装过 `app.ddsshot` 测试版，请确认新版能截图后卸载旧版。两者包名不同，设置和授权需要重新配置。
 
 ## 用法
 
