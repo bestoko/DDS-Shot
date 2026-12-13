@@ -1,0 +1,23 @@
+plugins { id("com.android.application") }
+android {
+    namespace = "io.github.bestoko.ddsshot"
+    compileSdk = 36
+    buildToolsVersion = "35.0.0"
+    defaultConfig {
+        applicationId = "io.github.bestoko.ddsshot"
+        minSdk = 30
+        targetSdk = 34
+        versionCode = 3
+        versionName = "1.1"
+    }
+    buildFeatures { aidl = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+}
+dependencies {
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
+    implementation("androidx.core:core:1.16.0")
+}

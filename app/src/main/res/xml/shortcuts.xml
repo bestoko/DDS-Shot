@@ -1,0 +1,1 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android"><shortcut android:shortcutId="settings" android:shortcutShortLabel="@string/settings"><intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.bestoko.ddsshot" android:targetClass="io.github.bestoko.ddsshot.Main$Settings"/></shortcut></shortcuts>
