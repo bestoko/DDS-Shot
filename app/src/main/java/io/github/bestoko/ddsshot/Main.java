@@ -3,6 +3,8 @@ package io.github.bestoko.ddsshot;
 import android.app.*;
 import android.content.*;
 import android.graphics.*;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
 import android.os.*;
 import android.provider.MediaStore;
 import android.view.*;
@@ -18,6 +20,7 @@ public class Main extends Activity {
       new java.util.concurrent.atomic.AtomicBoolean();
   final Handler handler = new Handler(Looper.getMainLooper());
   boolean started;
+  private static final String SOUND = "capture_sound";
   final Shizuku.OnRequestPermissionResultListener permission =
       (id, result) -> {
         if (result == 0) capture();
@@ -54,12 +57,16 @@ public class Main extends Activity {
   void capture() {
     if (started) return;
     started = true;
-    if (!busy.compareAndSet(false, true)) {
+    if (!take(getApplicationContext(), true, this::fail)) {
       finish();
       return;
     }
     moveTaskToBack(true);
-    SharedPreferences p = getSharedPreferences("prefs", 0);
+  }
+
+  static boolean take(Context ctx, boolean launcher, java.util.function.Consumer<String> done) {
+    if (!busy.compareAndSet(false, true)) return false;
+    SharedPreferences p = ctx.getSharedPreferences("prefs", 0);
     int mode = p.getInt("mode", 0), color = p.getInt("color", 0);
     boolean frame = mode == 0 && p.getBoolean("frame", true);
     CompletableFuture<ICapture> ready = new CompletableFuture<>();
@@ -74,32 +81,31 @@ public class Main extends Activity {
           }
         };
     Shizuku.UserServiceArgs args =
-        new Shizuku.UserServiceArgs(new ComponentName(this, CaptureService.class))
+        new Shizuku.UserServiceArgs(new ComponentName(ctx, CaptureService.class))
             .daemon(false)
             .processNameSuffix("capture")
             .version(3);
     workers.execute(
         () -> {
-          String result;
+          boolean success = false;
           try {
             Shizuku.bindUserService(args, conn);
-            Thread.sleep(550);
+            if (launcher) Thread.sleep(550);
             ICapture service = ready.get(10, TimeUnit.SECONDS);
             Future<Bitmap> top = mode == 2 ? null : workers.submit(() -> shot(service, 1200));
             Future<Bitmap> bottom = mode == 1 ? null : workers.submit(() -> shot(service, 960));
             Bitmap a = top == null ? null : top.get(10, TimeUnit.SECONDS);
             Bitmap b = bottom == null ? null : bottom.get(10, TimeUnit.SECONDS);
             String prefix = "DDS_" + System.currentTimeMillis() + "_";
-            if (a != null) save(a, prefix + "top");
-            if (b != null) save(b, prefix + "bottom");
+            if (a != null) save(ctx, a, prefix + "top");
+            if (b != null) save(ctx, b, prefix + "bottom");
             if (frame)
               save(
-                  compose(this, a, b, color),
-                  prefix + getResources().getStringArray(R.array.colors)[color]);
-            result = getString(R.string.saved, frame ? 3 : mode == 0 ? 2 : 1);
+                  ctx, compose(ctx, a, b, color),
+                  prefix + ctx.getResources().getStringArray(R.array.colors)[color]);
+            success = true;
           } catch (Exception e) {
             android.util.Log.e("DDSShot", "capture", e);
-            result = getString(R.string.error);
           }
           try {
             Shizuku.unbindUserService(args, conn, true);
@@ -107,9 +113,37 @@ public class Main extends Activity {
             android.util.Log.w("DDSShot", "Disconnect", e);
           }
           busy.set(false);
-          String message = result;
-          runOnUiThread(() -> fail(message));
+          boolean saved = success;
+          new Handler(Looper.getMainLooper()).post(() -> {
+            // The completion toast is independent of the optional sound.
+            done.accept(saved ? ctx.getString(R.string.saved, frame ? 3 : mode == 0 ? 2 : 1)
+                              : ctx.getString(R.string.error));
+            if (saved && p.getBoolean(SOUND, true)) playSuccess(ctx);
+          });
         });
+    return true;
+  }
+
+  private static void playSuccess(Context ctx) {
+    MediaPlayer player = null;
+    try {
+      AudioAttributes attrs = new AudioAttributes.Builder()
+          .setUsage(AudioAttributes.USAGE_MEDIA)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+          .build();
+      // Mix a short cue without requesting audio focus or changing the game volume.
+      player = MediaPlayer.create(ctx, R.raw.capture_ok, attrs, 0);
+      if (player == null) return;
+      player.setOnCompletionListener(MediaPlayer::release);
+      player.setOnErrorListener((mp, what, extra) -> {
+        mp.release();
+        return true;
+      });
+      player.start();
+    } catch (RuntimeException ex) {
+      if (player != null) player.release();
+      android.util.Log.w("DDSShot", "Unable to play capture sound", ex);
+    }
   }
 
   static Bitmap shot(ICapture service, int width) throws Exception {
@@ -123,8 +157,8 @@ public class Main extends Activity {
     }
   }
 
-  void save(Bitmap image, String name) throws Exception {
-    ContentResolver r = getContentResolver();
+  static void save(Context ctx, Bitmap image, String name) throws Exception {
+    ContentResolver r = ctx.getContentResolver();
     ContentValues v = new ContentValues();
     v.put("_display_name", name + ".png");
     v.put("mime_type", "image/png");
@@ -138,7 +172,7 @@ public class Main extends Activity {
       }
       v.clear();
       v.put("is_pending", 0);
-      r.update(uri, v, null, null);
+      if (r.update(uri, v, null, null) != 1) throw new IOException("Could not publish screenshot");
     } catch (Exception e) {
       r.delete(uri, null, null);
       throw e;
@@ -266,6 +300,15 @@ public class Main extends Activity {
     SharedPreferences p;
     LinearLayout panel;
 
+    // Android may suppress even text toasts from a background app without notifications.
+    private void requestFeedbackPermission() {
+      if (Build.VERSION.SDK_INT >= 33
+          && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+              != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 12);
+      }
+    }
+
     RadioGroup choices(String[] labels, String key) {
       RadioGroup g = new RadioGroup(this);
       g.setOrientation(0);
@@ -286,7 +329,7 @@ public class Main extends Activity {
       p = getSharedPreferences("prefs", 0);
       panel = new LinearLayout(this);
       panel.setOrientation(1);
-      panel.setPadding(68, 36, 68, 36);
+      panel.setPadding(68, 20, 68, 16);
       panel.setBackgroundColor(0xff132234);
       TextView title = new TextView(this);
       title.setText(getString(R.string.title));
@@ -318,10 +361,31 @@ public class Main extends Activity {
           });
       colors.setOnCheckedChangeListener((g, id) -> p.edit().putInt("color", id - 110).apply());
       refresh.run();
+      Switch ai = new Switch(this);
+      ai.setText(R.string.ai_key);
+      ai.setTextSize(17);
+      ai.setChecked(p.getBoolean("ai_key", false));
+      ai.setOnCheckedChangeListener((button, on) -> {
+        p.edit().putBoolean("ai_key", on).apply();
+        Intent intent = new Intent(this, AiKeyService.class);
+        if (on) {
+          requestFeedbackPermission();
+          startForegroundService(intent);
+        } else {
+          stopService(intent);
+        }
+      });
+      panel.addView(ai, -1, 70);
+      Switch sound = new Switch(this);
+      sound.setText(R.string.capture_sound);
+      sound.setTextSize(17);
+      sound.setChecked(p.getBoolean(SOUND, true));
+      sound.setOnCheckedChangeListener((button, on) -> p.edit().putBoolean(SOUND, on).apply());
+      panel.addView(sound, -1, 70);
       TextView note = new TextView(this);
       note.setText(getString(R.string.note));
       note.setTextSize(15);
-      note.setPadding(0, 24, 0, 24);
+      note.setPadding(0, 10, 0, 10);
       panel.addView(note);
       Button done = new Button(this);
       done.setText(getString(R.string.done));
@@ -330,6 +394,7 @@ public class Main extends Activity {
       ScrollView scroll = new ScrollView(this);
       scroll.addView(panel);
       setContentView(scroll);
+      if (state == null && ai.isChecked()) requestFeedbackPermission();
     }
   }
 }

@@ -39,13 +39,15 @@
 
 ## 安装
 
-1. 从 [Releases](https://github.com/bestoko/DDS-Shot/releases/latest) 下载并安装 `DDS-Shot-v1.2.apk`。
+1. 从 [Releases](https://github.com/bestoko/DDS-Shot/releases/latest) 下载并安装 `DDS-Shot-v1.3.apk`。
 2. 点「DDS 截图」，在 Shizuku 弹窗中授权。授权后会自动拍摄一次。
 
 ## 用法
 
 - **DDS 截图** 直接拍摄。应用退到后台约半秒后开始截图，等待保存完成提示。
-- **一键截图**：在掌机的「设置 → 输入 → 自定义按键」中，将「AI 键（短按）」设为「DDS 截图」。之后短按 AI 键即可按当前配置截图。
+- **AI 键后台截图（RG DDS）** 在「截图设置」里开启同名开关。保持 Shizuku 运行，系统短按 AI 键应保留 F12 并关闭启动应用。当前测试固件可用 `adb shell settings put system KEY_AI_MODEL 1`（KEY_AI_REMAP 未配置）。先记录原值，其他固件的选项可能不同。短按会按当前配置保存图片，无需切出游戏。锁屏时不处理。后台监听使用 Android 前台服务，重启后自动恢复。
+- **截图反馈** 所有图片保存成功后显示提示并播放一声短音。提示音默认开启，可在「截图设置」关闭，音量跟随媒体音量。成功提示没有关闭开关。Android 13 及以上请允许通知，否则系统可能拦截后台 Toast。
+- **恢复原来的启动方式** 关闭后台截图开关，在「设置 → 输入 → 自定义按键」把 AI 键短按重新绑定为「DDS 截图」。启动应用可能暂停模拟器。
 - **截图设置** 可从应用列表或长按截图图标进入。默认选中上下双屏、带壳和冰川白。
 - 在相册或 `Pictures/DDSShot/` 查看结果。同一组文件共用时间戳。
 
@@ -73,6 +75,8 @@ Shizuku UserService 通过 `dumpsys display` 按分辨率查找物理屏幕 ID�
 | 路径 | 用途 |
 | --- | --- |
 | `app/src/main/java/io/github/bestoko/ddsshot/Main.java` | 截图入口、设置、合成与保存 |
+| `app/src/main/java/io/github/bestoko/ddsshot/AiKeyService.java` | AI 键后台监听及重启恢复 |
+| `app/src/main/res/raw/capture_ok.wav` | 原创截图成功提示音 |
 | `app/src/main/java/io/github/bestoko/ddsshot/CaptureService.java` | 屏幕识别与截图 |
 | `app/src/main/aidl/` | 应用与 Shizuku 服务的通信接口 |
 | `app/src/main/assets/` | 外壳和按键素材 |

@@ -39,13 +39,15 @@ These images were captured on an RG DDS. Select any image to view the full 2048 
 
 ## Installation
 
-1. Download and install `DDS-Shot-v1.2.apk` from [Releases](https://github.com/bestoko/DDS-Shot/releases/latest).
+1. Download and install `DDS-Shot-v1.3.apk` from [Releases](https://github.com/bestoko/DDS-Shot/releases/latest).
 2. Tap **DDS-Shot** and grant access in Shizuku. The first capture starts automatically.
 
 ## Usage
 
 - **DDS-Shot** moves to the background and waits about half a second before capture. Wait for the save confirmation.
-- **One-button capture** — Go to **Settings → Input → Custom buttons** on the handheld and assign **AI key (short press)** to **DDS-Shot**. A short press of the AI key then captures using your current settings.
+- **Background capture on RG DDS** Enable the AI button switch in Shot settings and keep Shizuku running. Disable the system app launch while retaining F12. On the tested firmware with KEY_AI_REMAP unset, record the previous value before using `adb shell settings put system KEY_AI_MODEL 1`. Other firmware may differ. The foreground service listens for short presses, skips locked screens and restarts after boot.
+- **Capture feedback** A short chime plays after all files are saved. It follows media volume and is enabled by default. Turn it off in Shot settings. The success toast is always requested. Allow notifications on Android 13 or later so the system can display it in the background.
+- **Restore launcher mode** Turn off background capture and assign the short press to DDS-Shot under Settings → Input → Custom buttons. Launching an activity can pause emulation.
 - Open **Shot settings** from the launcher or long-press the capture icon. The defaults are Both, framed output enabled and White.
 - Open your gallery or `Pictures/DDSShot/`. Files from one capture share a timestamp.
 
@@ -73,6 +75,8 @@ A Shizuku UserService matches physical display IDs by resolution using `dumpsys 
 | Path | Purpose |
 | --- | --- |
 | `app/src/main/java/io/github/bestoko/ddsshot/Main.java` | Launcher, settings, composition and storage |
+| `app/src/main/java/io/github/bestoko/ddsshot/AiKeyService.java` | AI key listener and restart handling |
+| `app/src/main/res/raw/capture_ok.wav` | Original capture confirmation chime |
 | `app/src/main/java/io/github/bestoko/ddsshot/CaptureService.java` | Display detection and capture |
 | `app/src/main/aidl/` | Shizuku service interface |
 | `app/src/main/assets/` | Frame and button artwork |
