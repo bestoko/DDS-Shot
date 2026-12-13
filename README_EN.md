@@ -45,6 +45,7 @@ These images were captured on an RG DDS. Select any image to view the full 2048 
 ## Usage
 
 - **DDS-Shot** moves to the background and waits about half a second before capture. Wait for the save confirmation.
+- **One-button capture** — Go to **Settings → Input → Custom buttons** on the handheld and assign **AI key (short press)** to **DDS-Shot**. A short press of the AI key then captures using your current settings.
 - Open **Shot settings** from the launcher or long-press the capture icon. The defaults are Both, framed output enabled and White.
 - Open your gallery or `Pictures/DDSShot/`. Files from one capture share a timestamp.
 
