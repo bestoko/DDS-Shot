@@ -9,23 +9,17 @@ Tap the AI key on your **ANBERNIC RG DDS** for a screenshot. Hold it for two sec
 > [!IMPORTANT]
 > Instant replay is off by default. While enabled, it also buffers the selected screens and supported media audio outside games. Review both screens before sharing and turn replay off in **Video** when finished.
 
-## On-device walkthroughs
+## SeedlessDS on the RG DDS
 
-### Screenshot · Capture the upper display only
+Both examples come from the same walk through town. The screenshot uses the white shell. The animated preview shows a short excerpt of the stacked replay without a shell.
 
-Choose **Screenshot → Upper**, open **About** and tap the AI key. DDS Shot saves [one native 1200 × 720 PNG](docs/demo/en-upper.png). The lower screen stays out of the image.
+| Screenshot · White shell | Replay · Stacked screens |
+| :---: | :---: |
+| [![Dual-screen gameplay in the white shell](docs/demo/seedless-white.png)](docs/demo/seedless-white.png) | [![Walking through town with both screens visible](docs/demo/seedless-replay.gif)](https://github.com/bestoko/DDS-Shot/releases/download/v2.0.4/SeedlessDS-dual.mp4) |
+| [Full PNG · 2048 × 2160](docs/demo/seedless-white.png) | [Full replay with audio · 1200 × 1440](https://github.com/bestoko/DDS-Shot/releases/download/v2.0.4/SeedlessDS-dual.mp4) |
 
-![Selecting Upper, opening About and saving one screenshot on the RG DDS](docs/demo/en-shot.gif)
-
-### Replay · Save without a key binding
-
-With instant replay enabled, choose **Video → Upper**. Once the buffer reaches **30 / 30 s**, scroll down and tap **Save replay**. The confirmation shows where to find the MP4.
-
-![Saving an upper-screen replay from the Video tab on the RG DDS](docs/demo/en-video.gif)
-
-[Download the actual upper-screen replay (MP4, 1200 × 720, 31 seconds)](https://github.com/bestoko/DDS-Shot/releases/download/v2.0.4/demo-en_top.mp4)
-
-The GIFs show the upper display during setup and capture. A test tool sent the AI key’s F12 event for the screenshot. The MP4 comes from DDS Shot’s rolling buffer. Audio was removed for publication without re-encoding the video.
+- **Screenshot** — Select **Both**, enable **Also save a framed dual-screen image** and choose **White**. By default, tapping the AI key saves both originals and the composite.
+- **Replay** — In **Video**, enable instant replay, select **Stacked** and turn off the shell. Wait for 30 seconds of gameplay, then save. The default is a two-second hold. If that opens the stock menu, assign **Save replay** to **Tap** under **Global**, as we did for this recording.
 
 ## Features
 

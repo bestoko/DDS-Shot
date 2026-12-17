@@ -9,23 +9,17 @@
 > [!IMPORTANT]
 > 即时回录默认关闭。开启后，即使离开游戏，缓存也会继续记录所选屏幕和允许采集的媒体声音。分享前请检查两屏内容，用完可在「录屏」关闭回录。
 
-## 实机演示
+## SeedlessDS 实机演示
 
-### 短按截图 · 双屏带壳
+在 RG DDS 上运行 SeedlessDS，角色在城镇内走动。左侧是 DDS Shot 保存的冰川白合成图，右侧是同一场景下的无壳回放节选。
 
-在「截图」选择 **上下双屏**，打开 **额外保存带壳双屏图**。演示中先选幻影蓝，再选回冰川白并短按 AI 键。一次保存两张原图和一张 [2048 × 2160 合成图](docs/demo/zh-frame.png)。
+| 截图 · 冰川白 | 回放 · 双屏拼接 |
+| :---: | :---: |
+| [![带冰川白外壳的上下屏游戏截图](docs/demo/seedless-white.png)](docs/demo/seedless-white.png) | [![角色在城镇中走动的上下屏回放节选](docs/demo/seedless-replay.gif)](https://github.com/bestoko/DDS-Shot/releases/download/v2.0.4/SeedlessDS-dual.mp4) |
+| [查看原图 · 2048 × 2160](docs/demo/seedless-white.png) | [下载完整有声回放 · 1200 × 1440](https://github.com/bestoko/DDS-Shot/releases/download/v2.0.4/SeedlessDS-dual.mp4) |
 
-![RG DDS 实机切换外壳颜色并短按截图，提示已保存三张](docs/demo/zh-shot.gif)
-
-### 长按回放 · 双屏拼接
-
-在「全局设置」确认长按对应「保存回放」。录屏选择 **双屏拼接**，关闭带壳，等右上角显示 **30 / 30 s** 后长按。提示生成完成后，在 Movies/DDSShot 查看视频。
-
-![RG DDS 实机查看按键分配、双屏拼接和回放保存提示](docs/demo/zh-video.gif)
-
-[下载本次双屏回放样片（MP4，1200 × 1440，30.53 秒）](https://github.com/bestoko/DDS-Shot/releases/download/v2.0.4/demo-zh_dual.mp4)
-
-动图记录掌机上屏的操作过程，AI 键通过测试工具注入 F12 事件。样片来自 DDS Shot 自身的回录，公开版移除了音轨，视频未重新编码。
+- **截图**　选择「上下双屏」，开启「额外保存带壳双屏图」，选择「冰川白」。默认短按 AI 键，保留两张原图和一张合成图。
+- **回放**　在「录屏」开启即时回录，选择「双屏拼接」，关闭「带壳拼接」。等缓存满 30 秒后保存。默认长按 2 秒，若与原厂菜单冲突，可像本次演示一样在「全局设置」将短按改为「保存回放」。
 
 ## 功能
 
