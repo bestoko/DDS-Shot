@@ -5,18 +5,20 @@
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
 <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-<application android:allowBackup="false" android:label="@string/app_name" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.NoActionBar">
+<uses-permission android:name="android.permission.INTERNET"/>
+<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+<application android:localeConfig="@xml/locales_config" android:allowBackup="false" android:label="@string/app_name" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.NoActionBar">
 <meta-data android:name="moe.shizuku.client.V3_SUPPORT" android:value="true"/>
 <provider android:name="rikka.shizuku.ShizukuProvider" android:authorities="io.github.bestoko.ddsshot.shizuku" android:exported="true" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
 <activity android:name=".Main" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:exported="true">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
 </activity>
-<activity android:name=".Main$Settings" android:exported="true" android:taskAffinity="io.github.bestoko.ddsshot.settings" android:label="@string/settings">
+<activity android:name=".Main$Settings" android:theme="@style/Theme.DDSShot" android:exported="true" android:taskAffinity="io.github.bestoko.ddsshot.settings" android:label="@string/settings">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 </activity>
 <service android:name=".AiKeyService" android:exported="false" android:foregroundServiceType="specialUse">
-<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Listen for the handheld AI button to capture a screenshot without interrupting gameplay"/>
+<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled AI key listener and local 30-second gameplay replay buffer"/>
 </service>
 <receiver android:name=".AiKeyService$Start" android:exported="false">
 <intent-filter>
@@ -24,4 +26,10 @@
 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
 </intent-filter>
 </receiver>
+<service android:name="androidx.appcompat.app.AppLocalesMetadataHolderService" android:enabled="false" android:exported="false">
+<meta-data android:name="autoStoreLocales" android:value="true"/>
+</service>
+<provider android:name="androidx.core.content.FileProvider" android:authorities="io.github.bestoko.ddsshot.updates" android:exported="false" android:grantUriPermissions="true">
+<meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths"/>
+</provider>
 </application></manifest>

@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.bestoko.ddstestgrid">
+<uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34"/>
+<application android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" android:label="DDS Filter Test">
+<activity android:name=".Chart" android:exported="true" android:screenOrientation="landscape"/>
+</application></manifest>

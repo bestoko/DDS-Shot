@@ -15,7 +15,7 @@ import rikka.shizuku.Shizuku;
 
 public class Main extends Activity {
 
-  static final ExecutorService workers = Executors.newFixedThreadPool(3);
+  static final ExecutorService workers = Executors.newFixedThreadPool(4);
   static final java.util.concurrent.atomic.AtomicBoolean busy =
       new java.util.concurrent.atomic.AtomicBoolean();
   final Handler handler = new Handler(Looper.getMainLooper());
@@ -31,7 +31,18 @@ public class Main extends Activity {
     super.onCreate(b);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
     Shizuku.addRequestPermissionResultListener(permission);
-    check(30);
+    if (getSharedPreferences("prefs", 0).getBoolean("ai_key", false)
+        && AiKeyService.active != null) {
+      moveTaskToBack(true);
+      handler.postDelayed(
+          () -> {
+            if (AiKeyService.keyLaunch()) {
+              android.util.Log.i("DDSShot", "Skipped duplicate launcher");
+              finish();
+            } else check(30);
+          },
+          100);
+    } else check(30);
   }
 
   void check(int retries) {
@@ -50,7 +61,7 @@ public class Main extends Activity {
   }
 
   void fail(String msg) {
-    Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+    Feedback.show(this, msg, Toast.LENGTH_LONG);
     finish();
   }
 
@@ -84,61 +95,120 @@ public class Main extends Activity {
         new Shizuku.UserServiceArgs(new ComponentName(ctx, CaptureService.class))
             .daemon(false)
             .processNameSuffix("capture")
-            .version(3);
+            .version(4);
+    AiKeyService active = AiKeyService.active;
+    IMirror mirror = active == null ? null : active.mirror;
+    long start = SystemClock.elapsedRealtime();
     workers.execute(
         () -> {
           boolean success = false;
+          boolean bound = false;
           try {
-            Shizuku.bindUserService(args, conn);
-            if (launcher) Thread.sleep(550);
-            ICapture service = ready.get(10, TimeUnit.SECONDS);
-            Future<Bitmap> top = mode == 2 ? null : workers.submit(() -> shot(service, 1200));
-            Future<Bitmap> bottom = mode == 1 ? null : workers.submit(() -> shot(service, 960));
+            Source source;
+            if (mirror != null && mirror.asBinder().isBinderAlive()) {
+              source = mirror::pixels;
+            } else {
+              Shizuku.bindUserService(args, conn);
+              bound = true;
+              ICapture service = ready.get(10, TimeUnit.SECONDS);
+              source = service::pixels;
+            }
+            // Only a manually opened launcher needs time to leave the foreground.
+            if (launcher)
+              SystemClock.sleep(Math.max(0, 160 - (SystemClock.elapsedRealtime() - start)));
+            Feedback.beforeShot();
+            Future<Bitmap> top =
+                mode == 2 ? null : workers.submit(() -> shot(source, mirror, 1200, start));
+            Future<Bitmap> bottom =
+                mode == 1 ? null : workers.submit(() -> shot(source, mirror, 960, start));
             Bitmap a = top == null ? null : top.get(10, TimeUnit.SECONDS);
             Bitmap b = bottom == null ? null : bottom.get(10, TimeUnit.SECONDS);
+            Feedback.afterShot();
+            long grabbed = SystemClock.elapsedRealtime();
             String prefix = "DDS_" + System.currentTimeMillis() + "_";
-            if (a != null) save(ctx, a, prefix + "top");
-            if (b != null) save(ctx, b, prefix + "bottom");
+            java.util.List<Callable<Void>> writes = new java.util.ArrayList<>();
+            if (a != null)
+              writes.add(
+                  () -> {
+                    save(ctx, a, prefix + "top");
+                    return null;
+                  });
+            if (b != null)
+              writes.add(
+                  () -> {
+                    save(ctx, b, prefix + "bottom");
+                    return null;
+                  });
             if (frame)
-              save(
-                  ctx, compose(ctx, a, b, color),
-                  prefix + ctx.getResources().getStringArray(R.array.colors)[color]);
+              writes.add(
+                  () -> {
+                    Bitmap merged = compose(ctx, a, b, color);
+                    try {
+                      save(
+                          ctx,
+                          merged,
+                          prefix + ctx.getResources().getStringArray(R.array.colors)[color]);
+                    } finally {
+                      merged.recycle();
+                    }
+                    return null;
+                  });
+            for (Future<Void> job : workers.invokeAll(writes)) job.get();
+            if (a != null) a.recycle();
+            if (b != null) b.recycle();
             success = true;
+            android.util.Log.i(
+                "DDSShot",
+                "shot pixels="
+                    + (grabbed - start)
+                    + " total="
+                    + (SystemClock.elapsedRealtime() - start)
+                    + "ms "
+                    + prefix);
           } catch (Exception e) {
+            Feedback.afterShot();
             android.util.Log.e("DDSShot", "capture", e);
           }
-          try {
-            Shizuku.unbindUserService(args, conn, true);
-          } catch (RuntimeException e) {
-            android.util.Log.w("DDSShot", "Disconnect", e);
-          }
+          if (bound)
+            try {
+              Shizuku.unbindUserService(args, conn, true);
+            } catch (RuntimeException e) {
+              android.util.Log.w("DDSShot", "Disconnect", e);
+            }
           busy.set(false);
           boolean saved = success;
-          new Handler(Looper.getMainLooper()).post(() -> {
-            // The completion toast is independent of the optional sound.
-            done.accept(saved ? ctx.getString(R.string.saved, frame ? 3 : mode == 0 ? 2 : 1)
-                              : ctx.getString(R.string.error));
-            if (saved && p.getBoolean(SOUND, true)) playSuccess(ctx);
-          });
+          new Handler(Looper.getMainLooper())
+              .post(
+                  () -> {
+                    // The completion toast is independent of the optional sound.
+                    done.accept(
+                        saved
+                            ? ctx.getString(R.string.saved, frame ? 3 : mode == 0 ? 2 : 1)
+                            : ctx.getString(R.string.error));
+                    if (saved && p.getBoolean(SOUND, true)) playSuccess(ctx);
+                  });
         });
     return true;
   }
 
-  private static void playSuccess(Context ctx) {
+  static void playSuccess(Context ctx) {
     MediaPlayer player = null;
     try {
-      AudioAttributes attrs = new AudioAttributes.Builder()
-          .setUsage(AudioAttributes.USAGE_MEDIA)
-          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-          .build();
+      AudioAttributes attrs =
+          new AudioAttributes.Builder()
+              .setUsage(AudioAttributes.USAGE_MEDIA)
+              .setAllowedCapturePolicy(AudioAttributes.ALLOW_CAPTURE_BY_NONE)
+              .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+              .build();
       // Mix a short cue without requesting audio focus or changing the game volume.
       player = MediaPlayer.create(ctx, R.raw.capture_ok, attrs, 0);
       if (player == null) return;
       player.setOnCompletionListener(MediaPlayer::release);
-      player.setOnErrorListener((mp, what, extra) -> {
-        mp.release();
-        return true;
-      });
+      player.setOnErrorListener(
+          (mp, what, extra) -> {
+            mp.release();
+            return true;
+          });
       player.start();
     } catch (RuntimeException ex) {
       if (player != null) player.release();
@@ -146,8 +216,61 @@ public class Main extends Activity {
     }
   }
 
-  static Bitmap shot(ICapture service, int width) throws Exception {
-    try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(service.capture(width))) {
+  interface Source {
+    ParcelFileDescriptor pixels(int width, boolean raw) throws RemoteException;
+  }
+
+  static Bitmap shot(Source service, IMirror mirror, int width, long start) throws Exception {
+    if (mirror != null) {
+      try {
+        Bitmap hw = mirror.snapshot(width);
+        if (hw != null)
+          try {
+            android.util.Log.i(
+                "DDSShot",
+                "shot " + width + " buffer=" + (SystemClock.elapsedRealtime() - start) + "ms");
+            Bitmap pixels = hw.copy(Bitmap.Config.ARGB_8888, false);
+            if (pixels != null) {
+              if (pixels.getColorSpace() == null || pixels.getColorSpace().isSrgb()) return pixels;
+              Bitmap srgb = Bitmap.createBitmap(width, 720, Bitmap.Config.ARGB_8888);
+              new Canvas(srgb).drawBitmap(pixels, 0, 0, null);
+              pixels.recycle();
+              return srgb;
+            }
+          } finally {
+            hw.recycle();
+          }
+      } catch (RemoteException | RuntimeException e) {
+        android.util.Log.w("DDSShot", "Snapshot fallback", e);
+      }
+    }
+    // Android screencap native header: width, height, pixel format, color space.
+    // Accept only the known DDS sRGB RGBA layout; use platform PNG for other ROMs.
+    try (DataInputStream in =
+        new DataInputStream(
+            new ParcelFileDescriptor.AutoCloseInputStream(service.pixels(width, true)))) {
+      byte[] hdr = new byte[16];
+      in.readFully(hdr);
+      java.nio.ByteBuffer h = java.nio.ByteBuffer.wrap(hdr).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+      if (h.getInt() == width
+          && h.getInt() == 720
+          && h.getInt() == PixelFormat.RGBA_8888
+          && h.getInt() == 2) {
+        android.util.Log.i(
+            "DDSShot",
+            "shot " + width + " first bytes=" + (SystemClock.elapsedRealtime() - start) + "ms");
+        byte[] pixels = new byte[width * 720 * 4];
+        in.readFully(pixels);
+        Bitmap b = Bitmap.createBitmap(width, 720, Bitmap.Config.ARGB_8888);
+        b.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(pixels));
+        return b;
+      }
+    } catch (IOException e) {
+      android.util.Log.w("DDSShot", "Raw capture unavailable", e);
+    }
+    android.util.Log.i("DDSShot", "Using platform PNG");
+    try (InputStream in =
+        new ParcelFileDescriptor.AutoCloseInputStream(service.pixels(width, false))) {
       BitmapFactory.Options opts = new BitmapFactory.Options();
       opts.inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB);
       Bitmap b = BitmapFactory.decodeStream(in, null, opts);
@@ -167,8 +290,8 @@ public class Main extends Activity {
     android.net.Uri uri = r.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
     if (uri == null) throw new IOException();
     try {
-      try (OutputStream out = r.openOutputStream(uri)) {
-        if (!image.compress(Bitmap.CompressFormat.PNG, 100, out)) throw new IOException();
+      try (OutputStream out = new BufferedOutputStream(r.openOutputStream(uri), 131072)) {
+        FastPng.write(image, out);
       }
       v.clear();
       v.put("is_pending", 0);
@@ -244,7 +367,30 @@ public class Main extends Activity {
     }
   }
 
+  // Only cache the empty shell. Never retain a game frame in the template.
+  private static java.lang.ref.SoftReference<Bitmap> template =
+      new java.lang.ref.SoftReference<>(null);
+  private static int templateColor = -1;
+
+  private static synchronized Bitmap copyShell(Context ctx, int color) throws IOException {
+    Bitmap blank = template.get();
+    if (blank == null || templateColor != color) {
+      blank = renderShell(ctx, color);
+      template = new java.lang.ref.SoftReference<>(blank);
+      templateColor = color;
+    }
+    return blank.copy(Bitmap.Config.ARGB_8888, true);
+  }
+
   static Bitmap compose(Context ctx, Bitmap a, Bitmap b, int color) throws IOException {
+    Bitmap out = copyShell(ctx, color);
+    Canvas canvas = new Canvas(out);
+    canvas.drawBitmap(a, 424, 235, null);
+    canvas.drawBitmap(b, 544, 1216, null);
+    return out;
+  }
+
+  private static Bitmap renderShell(Context ctx, int color) throws IOException {
     Bitmap shell;
     try (InputStream in = ctx.getAssets().open("frame.png")) {
       shell = BitmapFactory.decodeStream(in);
@@ -291,110 +437,9 @@ public class Main extends Activity {
     drawKeys(ctx, canvas, color, "left.png", 60, 44, 50, 268, 2, 0);
     drawKeys(ctx, canvas, color, "center.png", 54, 38, 76, 1024, 1, 42);
     drawKeys(ctx, canvas, color, "right.png", 48, 41, 34, 1685, 2, 0);
-    canvas.drawBitmap(a, 424, 235, paint);
-    canvas.drawBitmap(b, 544, 1216, paint);
+
     return out;
   }
 
-  public static class Settings extends Activity {
-    SharedPreferences p;
-    LinearLayout panel;
-
-    // Android may suppress even text toasts from a background app without notifications.
-    private void requestFeedbackPermission() {
-      if (Build.VERSION.SDK_INT >= 33
-          && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
-              != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-        requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 12);
-      }
-    }
-
-    RadioGroup choices(String[] labels, String key) {
-      RadioGroup g = new RadioGroup(this);
-      g.setOrientation(0);
-      for (int i = 0; i < labels.length; i++) {
-        RadioButton r = new RadioButton(this);
-        r.setId(i + 100 + (key.equals("mode") ? 0 : 10));
-        r.setText(labels[i]);
-        r.setTextSize(17);
-        g.addView(r, new RadioGroup.LayoutParams(0, 100, 1));
-        if (i == p.getInt(key, 0)) r.setChecked(true);
-      }
-      panel.addView(g);
-      return g;
-    }
-
-    protected void onCreate(Bundle state) {
-      super.onCreate(state);
-      p = getSharedPreferences("prefs", 0);
-      panel = new LinearLayout(this);
-      panel.setOrientation(1);
-      panel.setPadding(68, 20, 68, 16);
-      panel.setBackgroundColor(0xff132234);
-      TextView title = new TextView(this);
-      title.setText(getString(R.string.title));
-      title.setTextColor(0xff6be4ca);
-      title.setTextSize(24);
-      panel.addView(title);
-      RadioGroup modes = choices(getResources().getStringArray(R.array.modes), "mode");
-      Switch frame = new Switch(this);
-      frame.setText(getString(R.string.frame));
-      frame.setTextSize(18);
-      frame.setChecked(p.getBoolean("frame", true));
-      panel.addView(frame, -1, 90);
-      RadioGroup colors = choices(getResources().getStringArray(R.array.colors), "color");
-      Runnable refresh =
-          () -> {
-            frame.setEnabled(modes.getCheckedRadioButtonId() == 100);
-            for (int i = 0; i < 3; i++)
-              colors.getChildAt(i).setEnabled(frame.isEnabled() && frame.isChecked());
-          };
-      modes.setOnCheckedChangeListener(
-          (g, id) -> {
-            p.edit().putInt("mode", id - 100).apply();
-            refresh.run();
-          });
-      frame.setOnCheckedChangeListener(
-          (g, on) -> {
-            p.edit().putBoolean("frame", on).apply();
-            refresh.run();
-          });
-      colors.setOnCheckedChangeListener((g, id) -> p.edit().putInt("color", id - 110).apply());
-      refresh.run();
-      Switch ai = new Switch(this);
-      ai.setText(R.string.ai_key);
-      ai.setTextSize(17);
-      ai.setChecked(p.getBoolean("ai_key", false));
-      ai.setOnCheckedChangeListener((button, on) -> {
-        p.edit().putBoolean("ai_key", on).apply();
-        Intent intent = new Intent(this, AiKeyService.class);
-        if (on) {
-          requestFeedbackPermission();
-          startForegroundService(intent);
-        } else {
-          stopService(intent);
-        }
-      });
-      panel.addView(ai, -1, 70);
-      Switch sound = new Switch(this);
-      sound.setText(R.string.capture_sound);
-      sound.setTextSize(17);
-      sound.setChecked(p.getBoolean(SOUND, true));
-      sound.setOnCheckedChangeListener((button, on) -> p.edit().putBoolean(SOUND, on).apply());
-      panel.addView(sound, -1, 70);
-      TextView note = new TextView(this);
-      note.setText(getString(R.string.note));
-      note.setTextSize(15);
-      note.setPadding(0, 10, 0, 10);
-      panel.addView(note);
-      Button done = new Button(this);
-      done.setText(getString(R.string.done));
-      done.setOnClickListener(v -> finish());
-      panel.addView(done);
-      ScrollView scroll = new ScrollView(this);
-      scroll.addView(panel);
-      setContentView(scroll);
-      if (state == null && ai.isChecked()) requestFeedbackPermission();
-    }
-  }
+  public static class Settings extends ShotSettings {}
 }

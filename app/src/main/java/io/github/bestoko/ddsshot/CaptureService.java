@@ -33,7 +33,23 @@ public final class CaptureService extends ICapture.Stub {
     throw new IOException("Missing display: " + width);
   }
 
+  void warmUp() {
+    new Thread(
+            () -> {
+              try {
+                display(1200);
+              } catch (IOException ignored) {
+              }
+            },
+            "DDS-displays")
+        .start();
+  }
+
   public ParcelFileDescriptor capture(int width) {
+    return pixels(width, false);
+  }
+
+  public ParcelFileDescriptor pixels(int width, boolean raw) {
     if (width != 960 && width != 1200) throw new IllegalArgumentException();
     try {
       String id = display(width);
@@ -41,9 +57,13 @@ public final class CaptureService extends ICapture.Stub {
       new Thread(
               () -> {
                 try (OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])) {
-                  Process p = new ProcessBuilder("/system/bin/screencap", "-p", "-d", id).start();
+                  Process p =
+                      (raw
+                              ? new ProcessBuilder("/system/bin/screencap", "-d", id)
+                              : new ProcessBuilder("/system/bin/screencap", "-p", "-d", id))
+                          .start();
                   try (InputStream in = p.getInputStream()) {
-                    byte[] buf = new byte[32768];
+                    byte[] buf = new byte[65536];
                     int n;
                     while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
                   } finally {

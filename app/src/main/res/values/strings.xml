@@ -1,14 +1,11 @@
 <resources>
-    <string name="app_name">DDS-Shot</string>
-    <string name="settings">Shot settings</string>
+    <string name="app_name">DDS Shot</string>
+    <string name="settings">DDS Shot settings</string>
     <string name="saved">Screenshot saved · %1$d file(s) in Pictures/DDSShot</string>
-    <string name="permission">Allow DDS-Shot in Shizuku</string>
+    <string name="permission">Allow DDS Shot in Shizuku</string>
     <string name="start">Start Shizuku and try again</string>
     <string name="error">Check both displays and Shizuku, then retry</string>
-    <string name="title">DDS   /   Shot settings</string>
     <string name="frame">Also save a framed dual-screen image</string>
-    <string name="note">Settings save automatically. Tap DDS-Shot to capture.\nFind your PNG files in Pictures/DDSShot.</string>
-    <string name="done">Done</string>
     <string-array name="colors">
         <item>White</item>
         <item>Black</item>
@@ -19,6 +16,5 @@
         <item>Upper</item>
         <item>Lower</item>
     </string-array>
-    <string name="ai_key">AI button in background (disable system app launch)</string>
     <string name="capture_sound">Screenshot success sound</string>
 </resources>

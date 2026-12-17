@@ -1,0 +1,13 @@
+<resources>
+    <style name="Theme.DDSShot" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/dds_accent</item>
+        <item name="colorOnPrimary">@color/dds_on_accent</item>
+        <item name="colorSecondary">@color/dds_accent</item>
+        <item name="colorControlActivated">@color/dds_accent</item>
+        <item name="android:statusBarColor">#10191B</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">#10191B</item>
+    </style>
+    <color name="dds_accent">#006B5D</color>
+    <color name="dds_on_accent">#FFFFFF</color>
+</resources>
