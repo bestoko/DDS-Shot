@@ -56,10 +56,14 @@ These images were captured on an RG DDS. Select any image to view the full 2048 
 ## Setup
 
 1. Install the signed APK over the previous release. Tap **DDS Shot** to grant Shizuku access and capture a screenshot. Restart Shizuku after reboot if using wireless debugging.
-2. In **DDS Shot settings → Video**, enable instant replay and allow notifications. Replay is opt-in and continuously buffers visible content, including other apps. It pauses on lock. Turn it off when finished.
-3. Enable AI key shortcuts under **Global**. Retain F12. The stock launch binding to DDS Shot also works but can briefly interrupt game focus. Avoid competing long-press assignments.
-4. Tap for a screenshot or hold for 2 seconds to save a replay. Each gesture can capture, save a replay or do nothing. Use the wheel in Global to select 1 to 5 whole seconds. Older fractional values are rounded to the nearest second, with a minimum of 1. The Video tab also has a manual save button.
-5. PNG files go to `Pictures/DDSShot`. H.264 videos with AAC stereo playback audio target 30 fps in `Movies/DDSShot`. Choose upper (default), lower, separate files or stacked video. Stacked video supports three shell colors independent of screenshot settings.
+2. Open ANBERNIC’s built-in handheld settings app. Go to **Control → Custom Key → AI Key** and select **DDS Shot**. On this firmware, **AI Key** is the short-press binding. Go back and check that **DDS Shot** appears on the right, as shown below.
+
+   ![RG DDS upper screen showing AI Key mapped to DDS Shot under Control and Custom Key](docs/demo/ai-key-en.png)
+
+3. Open **DDS Shot settings → Global**, enable **AI key shortcuts** and allow notifications when prompted. Keep the stock F12 key code and avoid competing long-press actions. Launching the app through the stock binding can briefly interrupt game focus.
+4. To save the last 30 seconds, enable **Instant replay** under **Video**. Replay is off by default. It buffers the selected screens even outside games and pauses on lock. Turn it off here when finished.
+5. Tap for a screenshot or hold for 2 seconds to save a replay. Each gesture can capture, save a replay or do nothing. Use the wheel in Global to select 1 to 5 whole seconds. Older fractional values are rounded to the nearest second, with a minimum of 1. The Video tab also has a manual save button.
+6. PNG files go to `Pictures/DDSShot`. H.264 videos with AAC stereo playback audio target 30 fps in `Movies/DDSShot`. Choose upper (default), lower, separate files or stacked video. Stacked video supports three shell colors independent of screenshot settings.
 
 Switch between English and 中文 in the header. Settings are saved automatically. Global → Restore defaults disables replay and shortcuts, discards unsaved footage and follows the system language. Existing files are kept.
 
