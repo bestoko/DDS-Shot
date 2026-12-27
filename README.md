@@ -2,9 +2,11 @@
 
 # DDS Shot Enhanced 增强模块
 
-RG DDS 实验分支，独立包名 `io.github.bestoko.ddsshot.enhanced`。保留普通版的双屏截图和即时回录，新增 KernelSU 服务、游戏焦点保护和录屏节能选项。普通版见 [main](https://github.com/bestoko/DDS-Shot/tree/main)。以下 SeedlessDS 演示来自普通版。
+RG DDS 增强版，独立包名 `io.github.bestoko.ddsshot.enhanced`。保留普通版的双屏截图和即时回录，新增 KernelSU 服务、游戏焦点保护和录屏节能选项。普通版见 [main](https://github.com/bestoko/DDS-Shot/tree/main)。以下 SeedlessDS 演示来自普通版。
 
 ## 安装与使用
+
+[下载增强版 2.1.0 的 APK 和 KernelSU 模块](https://github.com/bestoko/DDS-Shot/releases/tag/enhanced-v2.1.0)。从开发版升级时，请同时更新这两个文件并重启掌机。
 
 1. 先关闭普通版的 AI 键快捷操作和回录。两个应用可同时安装，请只让一个应用监听按键。
 2. 安装已签名的增强版 APK，在 KernelSU 中安装与它配套的 ZIP 并重启。ZIP 内记录了 APK 的 SHA-256，每次更换 APK 都要重新配对。仅安装自己信任的构建，配对代码会以 root 权限运行。

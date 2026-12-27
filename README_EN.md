@@ -2,9 +2,11 @@
 
 # DDS Shot Enhanced
 
-Experimental RG DDS build with its own package `io.github.bestoko.ddsshot.enhanced`. It adds a KernelSU service, focus protection and replay options. The regular Shizuku edition is on [main](https://github.com/bestoko/DDS-Shot/tree/main). The SeedlessDS examples below come from the regular edition.
+Enhanced RG DDS build with its own package `io.github.bestoko.ddsshot.enhanced`. It adds a KernelSU service, focus protection and replay options. The regular Shizuku edition is on [main](https://github.com/bestoko/DDS-Shot/tree/main). The SeedlessDS examples below come from the regular edition.
 
 ## Setup
+
+[Download the Enhanced 2.1.0 APK and KernelSU module](https://github.com/bestoko/DDS-Shot/releases/tag/enhanced-v2.1.0). When upgrading from a development build, update both files and reboot.
 
 1. Turn off shortcuts and replay in the regular edition. Both apps can coexist, but only one should listen to the key.
 2. Install the signed Enhanced APK and matching ZIP in KernelSU, then reboot. Every APK needs a new ZIP containing its SHA-256. Only use trusted builds because the paired code runs as root.
