@@ -6,7 +6,7 @@ Enhanced RG DDS build with its own package `io.github.bestoko.ddsshot.enhanced`.
 
 ## Setup
 
-[Download the Enhanced 2.1.0 APK and KernelSU module](https://github.com/bestoko/DDS-Shot/releases/tag/enhanced-v2.1.0). When upgrading from a development build, update both files and reboot.
+[Download the Enhanced 2.1.1 APK and KernelSU module](https://github.com/bestoko/DDS-Shot/releases/tag/enhanced-v2.1.1). When upgrading from a development build, update both files and reboot.
 
 1. Turn off shortcuts and replay in the regular edition. Both apps can coexist, but only one should listen to the key.
 2. Install the signed Enhanced APK and matching ZIP in KernelSU, then reboot. Every APK needs a new ZIP containing its SHA-256. Only use trusted builds because the paired code runs as root.
@@ -21,7 +21,7 @@ The stock launcher can pause Eden Duo. When the key is assigned to either editio
 - Instant capture fires on key down when Tap is Screenshot and Hold is Off. Otherwise a tap fires on release.
 - Success toasts are off by default to avoid delaying the next capture. Sound is independent.
 - Direct encoding supports raw single and separate outputs. Idle frame reduction skips redundant submissions. Deferred framing saves a smaller buffer and re-encodes on export, adding time and possible quality loss.
-- Optional package filtering starts with Eden Duo. The foreground check runs about every 1.5 seconds. Leaving a selected game clears the buffer. Transitions may include other apps.
+- Under Video, enable filtering and open **Choose replay apps**. Search by name or package, tap apps and save. Common emulators including Debug, Dev and store builds are selected by default. You can deselect each build independently. Existing manual lists are retained until you tap **Reset** and save. The foreground check runs about every 1.5 seconds. Leaving a selected game clears the buffer. Transitions may include other apps.
 
 ### Build and verification
 

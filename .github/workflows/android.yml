@@ -17,6 +17,10 @@ jobs:
           if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -d "$ANDROID_HOME/build-tools/35.0.0" ]]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
           fi
+      - name: Test emulator selection
+        run: |
+          javac -encoding UTF-8 -d build/pickertest app/src/main/java/io/github/bestoko/ddsshot/EmulatorPackages.java tests/EmulatorPackagesTest.java
+          java -ea -cp build/pickertest io.github.bestoko.ddsshot.EmulatorPackagesTest
       - run: ./gradlew assembleDebug assembleRelease
       - name: Pair KernelSU module with debug build
         run: |

@@ -262,24 +262,14 @@ public class ShotSettings extends AppCompatActivity {
       toggle(l, tr("仅回录白名单游戏", "Only buffer selected games"), "games_only", false, true);
       if (p.getBoolean("games_only", false)) {
         Button games = new Button(this);
-        games.setText(tr("编辑游戏包名", "Edit game packages"));
+        games.setText(tr("选择回录应用", "Choose replay apps"));
         l.addView(games);
-        games.setOnClickListener(
-            v -> {
-              EditText edit = new EditText(this);
-              edit.setText(p.getString("games", "dev.igawa6.edenduo"));
-              new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                  .setTitle(tr("游戏包名，逗号分隔", "Game packages, comma separated"))
-                  .setView(edit)
-                  .setPositiveButton(
-                      android.R.string.ok,
-                      (d, i) -> {
-                        p.edit().putString("games", edit.getText().toString()).apply();
-                        sync();
-                      })
-                  .setNegativeButton(android.R.string.cancel, null)
-                  .show();
-            });
+        games.setOnClickListener(v -> new GamePicker(this));
+        note(
+            l,
+            tr(
+                "默认勾选常见模拟器，开发版和商店版可分别选择。",
+                "Common emulators are selected by default. Choose builds separately."));
         note(
             l,
             tr(

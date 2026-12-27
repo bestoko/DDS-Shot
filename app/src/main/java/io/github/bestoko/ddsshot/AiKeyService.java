@@ -252,11 +252,7 @@ public final class AiKeyService extends Service {
     if (prefs.getBoolean("replay", false) && prefs.getBoolean("games_only", false) && !locked()) {
       try {
         String top = mirror.foreground();
-        allowed =
-            !top.isEmpty()
-                && java.util.Arrays.asList(
-                        prefs.getString("games", "dev.igawa6.edenduo").trim().split("[,，\\s]+"))
-                    .contains(top);
+        allowed = GamePicker.allowed(prefs, top);
       } catch (Exception e) {
         allowed = false;
       }

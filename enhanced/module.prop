@@ -1,6 +1,6 @@
 id=dds_shot_enhanced
 name=DDS Shot Enhanced
-version=2.1.0
-versionCode=26
+version=2.1.1
+versionCode=27
 author=bestoko
 description=RG DDS background hotkeys and replay bridge. Requires matching DDS Shot Enhanced APK.

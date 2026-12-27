@@ -7,8 +7,8 @@ android {
         applicationId = "io.github.bestoko.ddsshot.enhanced"
         minSdk = 30
         targetSdk = 34
-        versionCode = 26
-        versionName = "2.1.0"
+        versionCode = 27
+        versionName = "2.1.1"
     }
     buildFeatures { aidl = true }
     compileOptions {
