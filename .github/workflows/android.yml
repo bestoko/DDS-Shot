@@ -17,7 +17,15 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
           fi
       - run: ./gradlew assembleDebug assembleRelease
+      - name: Pair KernelSU module with debug build
+        run: |
+          python3 enhanced/package.py app/build/outputs/apk/debug/app-debug.apk
+          unzip -t app/build/outputs/apk/debug/app-debug.zip
+          sh -n enhanced/service.sh
+          sh -n enhanced/uninstall.sh
       - uses: actions/upload-artifact@v6
         with:
-          name: DDS-Shot-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: DDS-Shot-Enhanced-debug
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/debug/*.zip

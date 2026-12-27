@@ -47,6 +47,10 @@ public class Main extends Activity {
 
   void check(int retries) {
     if (isFinishing()) return;
+    if (RootBridge.current() != null) {
+      capture();
+      return;
+    }
     if (!Shizuku.pingBinder()) {
       if (retries > 0) handler.postDelayed(() -> check(retries - 1), 100);
       else fail(getString(R.string.start));
@@ -97,7 +101,7 @@ public class Main extends Activity {
             .processNameSuffix("capture")
             .version(4);
     AiKeyService active = AiKeyService.active;
-    IMirror mirror = active == null ? null : active.mirror;
+    IMirror mirror = active == null ? RootBridge.current() : active.mirror;
     long start = SystemClock.elapsedRealtime();
     workers.execute(
         () -> {
@@ -180,11 +184,12 @@ public class Main extends Activity {
           new Handler(Looper.getMainLooper())
               .post(
                   () -> {
-                    // The completion toast is independent of the optional sound.
-                    done.accept(
-                        saved
-                            ? ctx.getString(R.string.saved, frame ? 3 : mode == 0 ? 2 : 1)
-                            : ctx.getString(R.string.error));
+                    // A visible success toast imposes a 480 ms dismissal fence on the next shot.
+                    if (!saved || launcher || p.getBoolean("shot_toast", false))
+                      done.accept(
+                          saved
+                              ? ctx.getString(R.string.saved, frame ? 3 : mode == 0 ? 2 : 1)
+                              : ctx.getString(R.string.error));
                     if (saved && p.getBoolean(SOUND, true)) playSuccess(ctx);
                   });
         });

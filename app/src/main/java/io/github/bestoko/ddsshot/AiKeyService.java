@@ -18,13 +18,14 @@ public final class AiKeyService extends Service {
   SharedPreferences prefs;
   final Handler ui = new Handler(Looper.getMainLooper());
   HandlerThread thread;
-  Handler work;
+  Handler work, keys;
+  HandlerThread input;
   volatile IMirror mirror;
   Replay replay;
   Shizuku.UserServiceArgs args;
   boolean bound, listening;
   volatile boolean closed;
-  int generation;
+  volatile int generation;
   long down, next, begin;
   int frame;
   int threshold;
@@ -89,6 +90,7 @@ public final class AiKeyService extends Service {
   }
 
   void report(String s) {
+    if (s.equals(status)) return;
     status = s;
     Log.i(TAG, s);
     PendingIntent settings =
@@ -125,6 +127,9 @@ public final class AiKeyService extends Service {
             new NotificationChannel("ai-key", "DDS Shot", NotificationManager.IMPORTANCE_LOW));
     thread = new HandlerThread("DDS-render");
     thread.start();
+    input = new HandlerThread("DDS-hotkey");
+    input.start();
+    keys = new Handler(input.getLooper());
     work = new Handler(thread.getLooper());
     IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
     filter.addAction(Intent.ACTION_USER_PRESENT);
@@ -134,12 +139,12 @@ public final class AiKeyService extends Service {
         new Shizuku.UserServiceArgs(new ComponentName(this, MirrorService.class))
             .daemon(false)
             .processNameSuffix("mirror")
-            .version(24);
+            .version(25);
     active = this;
   }
 
   public int onStartCommand(Intent i, int flags, int id) {
-    report(tr("正在连接 Shizuku", "Connecting to Shizuku"));
+    if (status.isEmpty()) report(tr("正在连接截图服务", "Connecting to capture service"));
     work.post(this::connect);
     return START_STICKY;
   }
@@ -149,7 +154,7 @@ public final class AiKeyService extends Service {
         public void onServiceConnected(ComponentName n, IBinder b) {
           work.post(
               () -> {
-                if (closed) return;
+                if (closed || !bound) return;
                 work.removeCallbacks(bindTimeout);
                 mirror = IMirror.Stub.asInterface(b);
                 configure();
@@ -157,7 +162,10 @@ public final class AiKeyService extends Service {
         }
 
         public void onServiceDisconnected(ComponentName n) {
-          work.post(() -> retry());
+          work.post(
+              () -> {
+                if (bound) retry();
+              });
         }
       };
   final Runnable bindTimeout =
@@ -174,6 +182,12 @@ public final class AiKeyService extends Service {
       return;
     }
     try {
+      IMirror root = RootBridge.current();
+      if (root != null) {
+        mirror = root;
+        configure();
+        return;
+      }
       if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != 0) {
         retry();
         return;
@@ -192,15 +206,21 @@ public final class AiKeyService extends Service {
   void retry() {
     if (closed) return;
     work.removeCallbacks(bindTimeout);
+    work.removeCallbacks(foregroundCheck);
     stopCapture();
     generation++;
     listening = false;
-    mirror = null;
+    if (mirror != null)
+      try {
+        mirror.stopKeys();
+      } catch (Exception ignored) {
+      }
     if (bound)
       try {
         Shizuku.unbindUserService(args, connection, true);
       } catch (Exception ignored) {
       }
+    mirror = null;
     bound = false;
     report(tr("等待 Shizuku 授权", "Waiting for Shizuku"));
     work.removeCallbacks(reconnect);
@@ -210,36 +230,64 @@ public final class AiKeyService extends Service {
   void stopCapture() {
     since = 0;
     work.removeCallbacks(render);
-    work.removeCallbacks(longPress);
-    down = 0;
-    Feedback.release();
-    held = false;
+    keys.post(
+        () -> {
+          keys.removeCallbacks(longPress);
+          down = 0;
+          Feedback.release();
+          held = false;
+        });
     if (replay != null) {
       replay.close();
       replay = null;
     }
   }
 
+  final Runnable foregroundCheck = () -> configure();
+
   void configure() {
+    work.removeCallbacks(foregroundCheck);
     if (closed || mirror == null) return;
+    boolean allowed = true;
+    if (prefs.getBoolean("replay", false) && prefs.getBoolean("games_only", false) && !locked()) {
+      try {
+        String top = mirror.foreground();
+        allowed =
+            !top.isEmpty()
+                && java.util.Arrays.asList(
+                        prefs.getString("games", "dev.igawa6.edenduo").trim().split("[,，\\s]+"))
+                    .contains(top);
+      } catch (Exception e) {
+        allowed = false;
+      }
+      work.postDelayed(foregroundCheck, 1500);
+    }
     boolean keep =
-        replay != null
+        allowed
+            && replay != null
             && !locked()
             && prefs.getBoolean("replay", false)
+            && replay.defer == (replay.frame && prefs.getBoolean("defer", false))
+            && replay.direct
+                == (replay.mode != 3 && replay.quality == 0 && prefs.getBoolean("direct", false))
+            && replay.idle == prefs.getBoolean("idle", true)
             && replay.sound == prefs.getBoolean("game_audio", true)
             && replay.quality == prefs.getInt("vquality", 1)
             && replay.mode == prefs.getInt("video", 0)
             && (replay.mode != 3
                 || (replay.frame == prefs.getBoolean("vframe", false)
                     && replay.color == prefs.getInt("vcolor", 0)));
-    if (!keep) stopCapture();
+    if (!keep && replay != null) stopCapture();
     if (!prefs.getBoolean("ai_key", false) && listening) {
       generation++;
       listening = false;
       Feedback.release();
       held = false;
-      down = 0;
-      work.removeCallbacks(longPress);
+      keys.post(
+          () -> {
+            down = 0;
+            keys.removeCallbacks(longPress);
+          });
       try {
         mirror.stopKeys();
       } catch (Exception ignored) {
@@ -250,9 +298,13 @@ public final class AiKeyService extends Service {
       return;
     }
     try {
-      Log.i(TAG, "Shizuku UID=" + mirror.uid());
+      if (!listening && prefs.getBoolean("ai_key", false))
+        Log.i(TAG, (bound ? "Shizuku" : "KernelSU") + " UID=" + mirror.uid());
+
+      if (listening) mirror.focusMode(prefs.getBoolean("focus", true));
       if (prefs.getBoolean("ai_key", false) && !listening) {
         ParcelFileDescriptor fd = mirror.keys();
+        mirror.focusMode(prefs.getBoolean("focus", true));
         int token = ++generation;
         listening = true;
         new Thread(
@@ -261,7 +313,7 @@ public final class AiKeyService extends Service {
                       new DataInputStream(new ParcelFileDescriptor.AutoCloseInputStream(fd))) {
                     for (; ; ) {
                       long t = stream.readLong();
-                      work.post(
+                      keys.post(
                           () -> {
                             if (token == generation && !closed) key(t);
                           });
@@ -275,6 +327,10 @@ public final class AiKeyService extends Service {
                 },
                 "DDS-key")
             .start();
+      }
+      if (!allowed) {
+        report(tr("等待白名单游戏", "Waiting for game"));
+        return;
       }
       if (prefs.getBoolean("replay", false)) {
         if (!keep) {
@@ -307,9 +363,9 @@ public final class AiKeyService extends Service {
           try {
             replay.tick();
             long now = SystemClock.uptimeMillis();
-            if (since == 0 && replay.feeds.stream().allMatch(f -> f.ready)) since = now;
+            if (since == 0 && replay.ready()) since = now;
             if (since == 0 && now - begin > 5000) throw new IOException("No display");
-            next = Math.max(next + (++frame % 3 == 0 ? 34 : 33), now);
+            next = Math.max(next + (replay.direct ? 50 : (++frame % 3 == 0 ? 34 : 33)), now);
             work.postAtTime(this, next);
           } catch (Exception e) {
             fail(e);
@@ -334,19 +390,24 @@ public final class AiKeyService extends Service {
     if (!prefs.getBoolean("ai_key", false) || locked()) return;
     lastKey = SystemClock.uptimeMillis();
     if (t > 0) {
-      work.removeCallbacks(timeout);
-      work.postDelayed(timeout, 30000);
+      keys.removeCallbacks(timeout);
+      keys.postDelayed(timeout, 30000);
       Feedback.down();
       held = true;
       down = t;
       fired = false;
       threshold = seconds(prefs) * 1000;
-      work.removeCallbacks(longPress);
-      work.postDelayed(longPress, threshold);
+      keys.removeCallbacks(longPress);
+      if (prefs.getBoolean("instant", false)
+          && prefs.getInt("short", 0) == 0
+          && prefs.getInt("long", 1) == 2) {
+        fired = true;
+        dispatch(false);
+      } else keys.postDelayed(longPress, Math.max(0, threshold - (SystemClock.uptimeMillis() - t)));
     } else {
       Feedback.release();
       held = false;
-      work.removeCallbacks(longPress);
+      keys.removeCallbacks(longPress);
       if (down != 0) {
         Log.i(TAG, "F12 " + (-t - down) + " ms");
         if (!fired) dispatch(-t - down >= threshold);
@@ -408,11 +469,17 @@ public final class AiKeyService extends Service {
         () -> {
           generation++;
           stopCapture();
+          if (mirror != null)
+            try {
+              mirror.stopKeys();
+            } catch (Exception ignored) {
+            }
           if (bound)
             try {
               Shizuku.unbindUserService(args, connection, true);
             } catch (Exception ignored) {
             }
+          input.quitSafely();
           thread.quitSafely();
         });
     super.onDestroy();

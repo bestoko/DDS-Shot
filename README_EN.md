@@ -1,13 +1,31 @@
 [中文](README.md) | **English**
 
-# DDS Shot
+# DDS Shot Enhanced
 
-Tap the AI key on your **ANBERNIC RG DDS** for a screenshot. Hold it for two seconds to save the last 30 seconds. Standard Shizuku shell privileges are enough. Enable shortcuts and instant replay after granting access. No root, KeyPatch or LSPosed required.
+Experimental RG DDS build with its own package `io.github.bestoko.ddsshot.enhanced`. It adds a KernelSU service, focus protection and replay options. The regular Shizuku edition is on [main](https://github.com/bestoko/DDS-Shot/tree/main). The SeedlessDS examples below come from the regular edition.
 
-[Download the signed APK](https://github.com/bestoko/DDS-Shot/releases/latest) · [Setup](#setup) · [Quality tests in Chinese](tests/grid/README.md)
+## Setup
 
-> [!IMPORTANT]
-> Instant replay is off by default. While enabled, it also buffers the selected screens and supported media audio outside games. Review both screens before sharing and turn replay off in **Video** when finished.
+1. Turn off shortcuts and replay in the regular edition. Both apps can coexist, but only one should listen to the key.
+2. Install the signed Enhanced APK and matching ZIP in KernelSU, then reboot. Every APK needs a new ZIP containing its SHA-256. Only use trusted builds because the paired code runs as root.
+3. Open Enhanced settings, allow notifications and enable shortcuts. Check for KSU in the status label. Shizuku is available as a fallback. Mainline updates are disabled.
+4. In handheld settings under Control → Custom Key, bind the AI key tap to DDS Shot Enhanced, then toggle shortcuts off and on. Keep the F12 mapping. An existing DDS Shot assignment also works.
+5. Tap to capture or hold for two seconds to save a replay. Enable replay in Video first. Photos go to Pictures/DDSShot and videos to Movies/DDSShot.
+
+### Keep the game focused
+
+The stock launcher can pause Eden Duo. When the key is assigned to either edition, focus protection temporarily switches KEY_AI_MODEL from 2 to 1 and handles gamepad events directly. Turning off shortcuts restores the mapping. Reassign it manually if needed after a crash. To switch back, disable Enhanced shortcuts and replay, remove the module and reboot.
+
+- Instant capture fires on key down when Tap is Screenshot and Hold is Off. Otherwise a tap fires on release.
+- Success toasts are off by default to avoid delaying the next capture. Sound is independent.
+- Direct encoding supports raw single and separate outputs. Idle frame reduction skips redundant submissions. Deferred framing saves a smaller buffer and re-encodes on export, adding time and possible quality loss.
+- Optional package filtering starts with Eden Duo. The foreground check runs about every 1.5 seconds. Leaving a selected game clears the buffer. Transitions may include other apps.
+
+### Build and verification
+
+After signing, run `python enhanced/package.py path/to/Enhanced.apk` to create the matching ZIP beside the APK. Primary user only. The script was started manually on an Android 16 RG DDS. Boot loading and other firmware remain untested.
+
+With Eden Duo running in a safe scene, dual capture and focus protection enabled, use root-authorized ADB and run `python tests/eden_focus.py`. It injects five F12 taps into the verified gamepad and saves screenshots. All five succeeded without an emulator pause event. Pixel acquisition took 78, 16, 19, 18 and 20 ms with replay off. A silent 30.07-second deferred export took about 12 seconds. Battery life has not been measured.
 
 ## SeedlessDS on the RG DDS
 
@@ -29,7 +47,7 @@ Both examples come from the same walk through town. The screenshot uses the whit
 - ✅ Keep native resolution and optionally save a separate 2048 × 2160 PNG with a transparent background
 - ✅ Choose White, Black or Blue. All frames retain the symbol on the gray button above and left of ABXY
 - ✅ Automatic display detection, persistent settings, Simplified Chinese and English
-- ✅ Capture and replay work locally without broad storage permissions. Only manual update checks and downloads contact GitHub.
+- ✅ Capture and replay work locally without broad storage permissions.
 
 ## On-device screenshots
 
@@ -38,65 +56,6 @@ These images were captured on an RG DDS. Select any image to view the full 2048 
 | Glacier White | Phantom Blue | Basalt Black |
 | :---: | :---: | :---: |
 | [![RG DDS · Glacier White](docs/screenshots/white.png)](docs/screenshots/white.png) | [![RG DDS · Phantom Blue](docs/screenshots/blue.png)](docs/screenshots/blue.png) | [![RG DDS · Basalt Black](docs/screenshots/black.png)](docs/screenshots/black.png) |
-
-## Compatibility
-
-| Item | Support |
-| --- | --- |
-| Tested | ANBERNIC RG DDS running Android 16 with Shizuku-DDS |
-| Minimum | Android 11 (API 30). Other firmware versions and stock Shizuku remain untested |
-| Upper / lower display | 1200 × 720 / 960 × 720 in landscape |
-| Package | `io.github.bestoko.ddsshot` |
-
-## Prerequisites
-
-1. Install and [start Shizuku](https://shizuku.rikka.app/guide/setup/). Check that the service is running.
-2. Wake the displays you want to capture and keep them in landscape.
-
-## Setup
-
-1. Install the signed APK over the previous release. Tap **DDS Shot** to grant Shizuku access and capture a screenshot. Restart Shizuku after reboot if using wireless debugging.
-2. Open ANBERNIC’s built-in handheld settings app. Go to **Control → Custom Key → AI Key** and select **DDS Shot**. On this firmware, **AI Key** is the short-press binding. Go back and check that **DDS Shot** appears on the right, as shown below.
-
-   ![RG DDS upper screen showing AI Key mapped to DDS Shot under Control and Custom Key](docs/demo/ai-key-en.png)
-
-3. Open **DDS Shot settings → Global**, enable **AI key shortcuts** and allow notifications when prompted. Keep the stock F12 key code and avoid competing long-press actions. Launching the app through the stock binding can briefly interrupt game focus.
-4. To save the last 30 seconds, enable **Instant replay** under **Video**. Replay is off by default. It buffers the selected screens even outside games and pauses on lock. Turn it off here when finished.
-5. Tap for a screenshot or hold for 2 seconds to save a replay. Each gesture can capture, save a replay or do nothing. Use the wheel in Global to select 1 to 5 whole seconds. Older fractional values are rounded to the nearest second, with a minimum of 1. The Video tab also has a manual save button.
-6. PNG files go to `Pictures/DDSShot`. H.264 videos with AAC stereo playback audio target 30 fps in `Movies/DDSShot`. Choose upper (default), lower, separate files or stacked video. Stacked video supports three shell colors independent of screenshot settings.
-
-Switch between English and 中文 in the header. Settings are saved automatically. Global → Restore defaults disables replay and shortcuts, discards unsaved footage and follows the system language. Existing files are kept.
-
-In Video → Quality, Adaptive (default) checks both axes for repeating grids and reduces color bands and scanline artifacts. Enhanced adds diagonal detection for dot masks and pronounced scanlines at higher GPU cost and may soften fine detail. Original skips filtering for clean sources or limited GPU headroom. All modes use lossy H.264. Screenshots and shell artwork are unaffected. Changing quality resets the replay buffer. See [device tests](tests/grid/README.md).
-
-Playback capture and the save chime can be toggled separately. Supported media and games are captured without microphone input. If playback capture is unavailable the clip is saved silently. Both separate files include the same audio.
-
-A partial buffer saves only available footage. Keyframe alignment can add about one second to a full clip. Changing the layout, locking the screen or restarting the service resets the buffer.
-
-### Screenshot files
-
-| Mode | Output |
-| --- | --- |
-| Upper or Lower | One original ending in `_top.png` or `_bottom.png` |
-| Both | Two originals |
-| Both with frame | Two originals and a composite named after the frame color |
-
-## How it works
-
-AI shortcuts reuse the Shizuku service for concurrent screen capture with a screencap fallback. Screens may differ by a few frames. Lossless PNG encoding and saving run in parallel. Key down dismisses DDS Shot feedback and capture waits for any exit animation.
-
-Use About next to Global to check the latest stable GitHub release. After download confirmation, DDS Shot validates package identity, version and signing certificates before opening the system installer.
-
-## Troubleshooting
-
-If GitHub times out or rate-limits an update check, retry later or download from [Releases](https://github.com/bestoko/DDS-Shot/releases). Permission to install from this source is only needed for in-app installation.
-
-| Symptom | What to check |
-| --- | --- |
-| Capture stops working after a reboot | Check the Shizuku service and confirm DDS Shot is authorized |
-| Only two files appear | Select Both, enable the frame and wait for the composite to finish |
-| Capture fails | Check screen power, landscape orientation and free storage. Include your firmware version and mode in reports |
-| Black areas | Test on the home screen. Android may block capture of protected content |
 
 ## Source layout
 

@@ -12,4 +12,6 @@ interface IMirror {
     ParcelFileDescriptor audio() = 6;
     ParcelFileDescriptor pixels(int width, boolean raw) = 7;
     Bitmap snapshot(int width) = 8;
+    void focusMode(boolean enabled) = 9;
+    String foreground() = 10;
 }

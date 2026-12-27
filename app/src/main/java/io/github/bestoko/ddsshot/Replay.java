@@ -34,7 +34,8 @@ final class Replay implements AutoCloseable {
   final FloatBuffer quad =
       ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer();
   final int mode, quality;
-  final boolean frame;
+  final boolean frame, defer, idle, direct;
+  long lastSubmit;
   final boolean sound;
   AudioBuffer audio;
 
@@ -51,11 +52,31 @@ final class Replay implements AutoCloseable {
     mode = p.getInt("video", 0);
     quality = p.getInt("vquality", 1);
     frame = mode == 3 && p.getBoolean("vframe", false);
+    defer = frame && p.getBoolean("defer", false);
+    idle = p.getBoolean("idle", true);
+    direct = mode != 3 && quality == 0 && p.getBoolean("direct", false);
     sound = p.getBoolean("game_audio", true);
     color = p.getInt("vcolor", 0);
   }
 
-  void start() throws Exception {
+  private Replay(Context c, int tint) {
+    ctx = c;
+    remote = null;
+    handler = null;
+    mode = 3;
+    frame = true;
+    defer = idle = direct = sound = false;
+    quality = 0;
+    color = tint;
+  }
+
+  boolean ready() {
+    return direct
+        ? outputs.stream().allMatch(o -> !o.queue.isEmpty())
+        : feeds.stream().allMatch(f -> f.ready);
+  }
+
+  void initGL() throws Exception {
     android.opengl.Matrix.setIdentityM(identity, 0);
     quad.put(new float[] {-1, -1, 1, -1, -1, 1, 1, 1}).position(0);
     display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
@@ -99,7 +120,7 @@ final class Replay implements AutoCloseable {
     current(base);
     external = program(true);
     flat = program(false);
-    if (frame) {
+    if (frame && !defer) {
       Bitmap blank = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
       Bitmap bitmap = Main.compose(ctx, blank, blank, color);
       shell = texture(GL_TEXTURE_2D);
@@ -107,8 +128,14 @@ final class Replay implements AutoCloseable {
       bitmap.recycle();
       blank.recycle();
     }
-    if (mode != 1) feeds.add(new Feed(1200));
-    if (mode != 0) feeds.add(new Feed(960));
+  }
+
+  void start() throws Exception {
+    if (!direct) {
+      initGL();
+      if (mode != 1) feeds.add(new Feed(1200));
+      if (mode != 0) feeds.add(new Feed(960));
+    }
     if (sound) {
       try {
         ParcelFileDescriptor fd = remote.audio();
@@ -117,7 +144,11 @@ final class Replay implements AutoCloseable {
         android.util.Log.e("DDSShot", "audio", e);
       }
     }
-    if (mode == 3) new Output(frame ? 2048 : 1200, frame ? 2160 : 1440, "dual");
+    if (direct) {
+      if (mode != 1) new Output(1200, 720, "top");
+      if (mode != 0) new Output(960, 720, "bottom");
+    } else if (mode == 3)
+      new Output(frame && !defer ? 2048 : 1200, frame && !defer ? 2160 : 1440, "dual");
     else for (Feed f : feeds) new Output(f.w, 720, f.w == 1200 ? "top" : "bottom");
   }
 
@@ -221,7 +252,8 @@ final class Replay implements AutoCloseable {
       w = width;
       id = texture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES);
       st = new SurfaceTexture(id);
-      st.setDefaultBufferSize(w, 720);
+      st.setDefaultBufferSize(w, remote == null ? 1440 : 720);
+      if (remote == null) return;
       st.setOnFrameAvailableListener(s -> dirty = true, handler);
       Surface surface = new Surface(st);
       try {
@@ -301,11 +333,32 @@ final class Replay implements AutoCloseable {
       fmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
       fmt.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0);
       fmt.setInteger(MediaFormat.KEY_BIT_RATE, h > 720 ? 14000000 : w == 1200 ? 8000000 : 6000000);
-      codec = MediaCodec.createEncoderByType("video/avc");
+      if (direct) {
+        fmt.setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, 30f);
+        fmt.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 250000);
+      }
+      for (MediaCodecInfo candidate :
+          new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
+        if (!candidate.isEncoder()
+            || !candidate.isHardwareAccelerated()
+            || !Arrays.asList(candidate.getSupportedTypes()).contains("video/avc")) continue;
+        if (candidate
+            .getCapabilitiesForType("video/avc")
+            .getVideoCapabilities()
+            .areSizeAndRateSupported(w, h, 30)) {
+          codec = MediaCodec.createByCodecName(candidate.getName());
+          break;
+        }
+      }
+      if (codec == null) codec = MediaCodec.createEncoderByType("video/avc");
+      android.util.Log.i(
+          "DDSShot",
+          "hardware=" + codec.getCodecInfo().isHardwareAccelerated() + " direct=" + direct);
       codec.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
       input = codec.createInputSurface();
       codec.start();
-      target = eglCreateWindowSurface(display, config, input, new int[] {EGL_NONE}, 0);
+      if (direct) remote.mirror(w, input);
+      else target = eglCreateWindowSurface(display, config, input, new int[] {EGL_NONE}, 0);
       android.util.Log.i("DDSShot", codec.getName() + " " + w + "x" + h);
     }
 
@@ -322,7 +375,9 @@ final class Replay implements AutoCloseable {
           Sample s = new Sample(info, codec.getOutputBuffer(i));
           queue.add(s);
           bytes += s.bytes.length;
-          while (!queue.isEmpty() && (s.us - queue.getFirst().us > 32000000L || bytes > 64000000))
+          while (remote != null
+              && !queue.isEmpty()
+              && (s.us - queue.getFirst().us > 32000000L || bytes > 64000000))
             bytes -= queue.remove().bytes.length;
         } finally {
           codec.releaseOutputBuffer(i, false);
@@ -346,17 +401,29 @@ final class Replay implements AutoCloseable {
       AudioBuffer.Clip clip =
           audio == null ? null : audio.slice(first.us, queue.getLast().us + 33333);
       hasAudio[0] &= clip != null;
+      if (defer) return () -> new Replay(ctx, color).transcode(prefix + name, fmt, list, clip);
       return () -> write(ctx, prefix + name, fmt, list, clip);
     }
   }
 
   void tick() {
+    if (direct) {
+      for (Output o : outputs) o.drain();
+      return;
+    }
+    boolean changed = false;
+    for (Feed f : feeds) changed |= f.dirty;
+    if (idle && !changed && System.nanoTime() - lastSubmit < 250000000L) {
+      for (Output o : outputs) o.drain();
+      return;
+    }
     current(base);
     for (Feed f : feeds) {
       f.update();
       if (!f.ready) return;
     }
     long t = System.nanoTime();
+    lastSubmit = t;
     for (int i = 0; i < outputs.size(); i++) {
       Output o = outputs.get(i);
       o.drain();
@@ -364,7 +431,7 @@ final class Replay implements AutoCloseable {
       glClearColor(.035f, .045f, .065f, 1);
       glClear(GL_COLOR_BUFFER_BIT);
       if (mode != 3) draw(feeds.get(i), 0, 0, o.w, o.h);
-      else if (frame) {
+      else if (frame && !defer) {
         draw(null, 0, 0, o.w, o.h);
         draw(feeds.get(0), 424, 1205, 1200, 720);
         draw(feeds.get(1), 544, 224, 960, 720);
@@ -374,6 +441,88 @@ final class Replay implements AutoCloseable {
       }
       EGLExt.eglPresentationTimeANDROID(display, o.target, t);
       if (!eglSwapBuffers(display, o.target)) throw new IllegalStateException("swap");
+    }
+  }
+
+  // Export only: decode the packed 1200x1440 stream into one OES texture, then
+  // sample its two screen rectangles without filtering the already filtered video.
+  void transcode(String name, MediaFormat fmt, List<Sample> packets, AudioBuffer.Clip clip) {
+    MediaCodec decoder = null;
+    Surface surface = null;
+    HandlerThread callbacks = new HandlerThread("DDS-export-frames");
+    callbacks.start();
+    try {
+      initGL();
+      Feed source = new Feed(1200);
+      feeds.add(source);
+      java.util.concurrent.Semaphore frames = new java.util.concurrent.Semaphore(0);
+      source.st.setOnFrameAvailableListener(
+          st -> frames.release(), new Handler(callbacks.getLooper()));
+      surface = new Surface(source.st);
+      Output enc = new Output(2048, 2160, "dual");
+      decoder = MediaCodec.createDecoderByType("video/avc");
+      MediaFormat input = MediaFormat.createVideoFormat("video/avc", 1200, 1440);
+      for (String key : new String[] {"csd-0", "csd-1"})
+        if (fmt.containsKey(key)) input.setByteBuffer(key, fmt.getByteBuffer(key).duplicate());
+      decoder.configure(input, surface, null, 0);
+      decoder.start();
+      MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+      int pos = 0;
+      long deadline = SystemClock.elapsedRealtime() + 15000;
+      while (true) {
+        if (SystemClock.elapsedRealtime() > deadline) throw new IOException("decoder stalled");
+        if (pos <= packets.size()) {
+          int index = decoder.dequeueInputBuffer(1000);
+          if (index >= 0) {
+            if (pos == packets.size())
+              decoder.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+            else {
+              Sample s = packets.get(pos);
+              decoder.getInputBuffer(index).put(s.bytes);
+              decoder.queueInputBuffer(index, 0, s.bytes.length, s.us, 0);
+            }
+            pos++;
+          }
+        }
+        int id = decoder.dequeueOutputBuffer(info, 2000);
+        if (id < 0) continue;
+        deadline = SystemClock.elapsedRealtime() + 15000;
+        decoder.releaseOutputBuffer(id, info.size > 0);
+        if (info.size > 0) {
+          if (!frames.tryAcquire(3, java.util.concurrent.TimeUnit.SECONDS))
+            throw new IOException("decoder surface timeout");
+          enc.drain();
+          current(enc.target);
+          source.st.updateTexImage();
+          source.ready = true;
+          draw(null, 0, 0, 2048, 2160);
+          source.st.getTransformMatrix(source.matrix);
+          android.opengl.Matrix.translateM(source.matrix, 0, 0, .5f, 0);
+          android.opengl.Matrix.scaleM(source.matrix, 0, 1, .5f, 1);
+          draw(source, 424, 1205, 1200, 720);
+          source.st.getTransformMatrix(source.matrix);
+          android.opengl.Matrix.translateM(source.matrix, 0, .1f, 0, 0);
+          android.opengl.Matrix.scaleM(source.matrix, 0, .8f, .5f, 1);
+          draw(source, 544, 224, 960, 720);
+          EGLExt.eglPresentationTimeANDROID(display, enc.target, info.presentationTimeUs * 1000);
+          if (!eglSwapBuffers(display, enc.target)) throw new IOException("export swap");
+        }
+        if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break;
+      }
+      enc.codec.signalEndOfInputStream();
+      while (enc.queue.size() < packets.size() && SystemClock.elapsedRealtime() < deadline) {
+        enc.drain();
+        SystemClock.sleep(5);
+      }
+      if (enc.queue.size() != packets.size()) throw new IOException("incomplete export");
+      write(ctx, name, enc.format, new ArrayList<>(enc.queue), clip);
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    } finally {
+      if (decoder != null) decoder.release();
+      if (surface != null) surface.release();
+      callbacks.quitSafely();
+      close();
     }
   }
 
@@ -454,7 +603,7 @@ final class Replay implements AutoCloseable {
 
   public void close() {
     try {
-      remote.clear();
+      if (remote != null) remote.clear();
     } catch (Exception ignored) {
     }
     if (audio != null) audio.close();

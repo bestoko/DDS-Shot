@@ -37,7 +37,8 @@ public class ShotSettings extends AppCompatActivity {
     TextView info = text("", 14, hint);
     info.setPadding(0, d(8), 0, d(4));
     l.addView(info);
-    updater.bind(check, info);
+    check.setText("Enhanced");
+    check.setEnabled(false);
     LinearLayout author = card();
     LinearLayout line = box(0);
     author.addView(line);
@@ -205,11 +206,14 @@ public class ShotSettings extends AppCompatActivity {
       if (Build.VERSION.SDK_INT >= 33
           && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != 0)
         requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 12);
-      if (Shizuku.pingBinder() && Shizuku.checkSelfPermission() != 0) {
+      if (RootBridge.current() == null
+          && Shizuku.pingBinder()
+          && Shizuku.checkSelfPermission() != 0) {
         Shizuku.requestPermission(1);
         return;
       }
-      if (!Shizuku.pingBinder()) Feedback.show(this, getString(R.string.start), Toast.LENGTH_SHORT);
+      if (RootBridge.current() == null && !Shizuku.pingBinder())
+        Feedback.show(this, getString(R.string.start), Toast.LENGTH_SHORT);
     }
     AiKeyService.sync(this);
   }
@@ -239,9 +243,49 @@ public class ShotSettings extends AppCompatActivity {
       }
       LinearLayout a = card();
       toggle(a, getString(R.string.capture_sound), "capture_sound", true, false);
+      toggle(
+          a,
+          tr("按键截图成功提示 · 可能延迟连拍", "Hotkey success toast · may slow bursts"),
+          "shot_toast",
+          false,
+          false);
       note(a, tr("原图以 PNG 保存到 Pictures/DDSShot。", "PNG images are saved in Pictures/DDSShot."));
     } else if (page == 1) {
       toggle(l, tr("即时回录 · 最近 30 秒", "Instant replay · 30 seconds"), "replay", false, true);
+      toggle(l, tr("静止画面降低提交频率", "Reduce idle frames"), "idle", true, true);
+      toggle(
+          l,
+          tr("原始画面直通编码 · 单屏或分开", "Direct raw encoding · Single or separate"),
+          "direct",
+          false,
+          true);
+      toggle(l, tr("仅回录白名单游戏", "Only buffer selected games"), "games_only", false, true);
+      if (p.getBoolean("games_only", false)) {
+        Button games = new Button(this);
+        games.setText(tr("编辑游戏包名", "Edit game packages"));
+        l.addView(games);
+        games.setOnClickListener(
+            v -> {
+              EditText edit = new EditText(this);
+              edit.setText(p.getString("games", "dev.igawa6.edenduo"));
+              new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                  .setTitle(tr("游戏包名，逗号分隔", "Game packages, comma separated"))
+                  .setView(edit)
+                  .setPositiveButton(
+                      android.R.string.ok,
+                      (d, i) -> {
+                        p.edit().putString("games", edit.getText().toString()).apply();
+                        sync();
+                      })
+                  .setNegativeButton(android.R.string.cancel, null)
+                  .show();
+            });
+        note(
+            l,
+            tr(
+                "约每 1.5 秒检查前台应用，切换时可能录到其他画面。",
+                "Checks every 1.5 s. Transitions may capture other apps."));
+      }
       toggle(l, tr("录制游戏和媒体声音", "Record game and media audio"), "game_audio", true, true);
       toggle(l, tr("回放保存成功提示音", "Replay confirmation sound"), "replay_chime", true, false);
       note(
@@ -301,6 +345,13 @@ public class ShotSettings extends AppCompatActivity {
       note(a, modes[layout]);
       if (layout == 3) {
         toggle(a, tr("带壳拼接", "Add shell"), "vframe", false, true);
+        if (p.getBoolean("vframe", false))
+          toggle(
+              a,
+              tr("保存时加壳 · 导出较慢，二次编码", "Frame on export · slower, re-encodes"),
+              "defer",
+              false,
+              true);
         note(
             a,
             p.getBoolean("vframe", false)
@@ -329,6 +380,18 @@ public class ShotSettings extends AppCompatActivity {
       row.addView(save);
     } else {
       toggle(l, tr("AI 键快捷操作", "AI key shortcuts"), "ai_key", false, true);
+      toggle(l, tr("防止游戏失焦", "Keep game focused"), "focus", true, true);
+      note(
+          l,
+          tr(
+              "仅在 AI 键绑定 DDS Shot 时暂停原厂启动动作，关闭后恢复。",
+              "Temporarily suppress the stock DDS Shot launch while shortcuts are active."));
+      toggle(
+          l,
+          tr("极速截图 · 短按截图且长按无操作时生效", "Instant shot · Tap capture + Hold off"),
+          "instant",
+          false,
+          false);
       String[] actions =
           zh ? new String[] {"截图", "保存回放", "无操作"} : new String[] {"Screenshot", "Replay", "Off"};
       choice(l, tr("短按", "Tap"), "short", 0, actions);
@@ -404,18 +467,21 @@ public class ShotSettings extends AppCompatActivity {
   final Runnable update =
       new Runnable() {
         public void run() {
-          boolean ok = Shizuku.pingBinder() && Shizuku.checkSelfPermission() == 0;
+          boolean ok =
+              RootBridge.current() != null
+                  || Shizuku.pingBinder() && Shizuku.checkSelfPermission() == 0;
           long t = AiKeyService.since;
           status.setText(
-              !ok
-                  ? tr("连接 Shizuku", "Connect Shizuku")
-                  : t != 0
-                      ? tr("已缓存 ", "Buffer ")
-                          + Math.min(30, (SystemClock.uptimeMillis() - t) / 1000)
-                          + " / 30 s"
-                      : AiKeyService.status.isEmpty()
-                          ? tr("Shizuku 已连接", "Shizuku ready")
-                          : AiKeyService.status);
+              (RootBridge.current() != null ? "KSU · " : "")
+                  + (!ok
+                      ? tr("连接 Shizuku", "Connect Shizuku")
+                      : t != 0
+                          ? tr("已缓存 ", "Buffer ")
+                              + Math.min(30, (SystemClock.uptimeMillis() - t) / 1000)
+                              + " / 30 s"
+                          : AiKeyService.status.isEmpty()
+                              ? tr("Shizuku 已连接", "Shizuku ready")
+                              : AiKeyService.status));
           status.postDelayed(this, 500);
         }
       };
@@ -441,9 +507,10 @@ public class ShotSettings extends AppCompatActivity {
     status.setGravity(Gravity.CENTER);
     status.setOnClickListener(
         v -> {
-          if (!Shizuku.pingBinder())
+          if (RootBridge.current() == null && !Shizuku.pingBinder())
             Feedback.show(this, getString(R.string.start), Toast.LENGTH_SHORT);
-          else if (Shizuku.checkSelfPermission() != 0) Shizuku.requestPermission(1);
+          else if (RootBridge.current() == null && Shizuku.checkSelfPermission() != 0)
+            Shizuku.requestPermission(1);
           else if (AiKeyService.since == 0) sync();
         });
     status.setMaxWidth(d(275));

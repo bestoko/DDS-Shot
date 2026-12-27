@@ -69,12 +69,68 @@ public final class MirrorService extends IMirror.Stub {
     return android.os.Process.myUid();
   }
 
+  // Only suppress a stock launch of this app. Never replace another assigned app.
+  private Boolean focus;
+
+  private String setting(String op, String table, String key, String... value) throws Exception {
+    List<String> cmd = new ArrayList<>(Arrays.asList("/system/bin/settings", op, table, key));
+    Collections.addAll(cmd, value);
+    Process proc = new ProcessBuilder(cmd).start();
+    try (BufferedReader in = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
+      String result = in.readLine();
+      if (proc.waitFor() != 0) throw new IOException("settings failed");
+      return result == null ? "" : result;
+    } finally {
+      proc.destroy();
+    }
+  }
+
+  public synchronized void focusMode(boolean enable) {
+    if (Boolean.valueOf(enable).equals(focus) || !"RG DDS".equals(android.os.Build.MODEL)) return;
+    try {
+      String mode = setting("get", "system", "KEY_AI_MODEL");
+      boolean ours =
+          Arrays.asList("io.github.bestoko.ddsshot", "io.github.bestoko.ddsshot.enhanced")
+              .contains(setting("get", "system", "KEY_AI_APP"));
+      if (enable && ours && "2".equals(mode)) {
+        setting("put", "global", "dds_shot_restore_ai", "2");
+        setting("put", "system", "KEY_AI_MODEL", "1");
+      } else if (!enable && "2".equals(setting("get", "global", "dds_shot_restore_ai"))) {
+        if (ours && "1".equals(mode)) setting("put", "system", "KEY_AI_MODEL", "2");
+        setting("delete", "global", "dds_shot_restore_ai");
+      }
+      focus = enable;
+    } catch (Exception e) {
+      android.util.Log.w("DDSShot", "AI mapping", e);
+    }
+  }
+
+  public String foreground() {
+    long token = android.os.Binder.clearCallingIdentity();
+    try {
+      Object atm =
+          Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null);
+      Object task =
+          Class.forName("android.app.IActivityTaskManager")
+              .getMethod("getFocusedRootTaskInfo")
+              .invoke(atm);
+      android.app.TaskInfo t = (android.app.TaskInfo) task;
+      return t.topActivity == null ? "" : t.topActivity.getPackageName();
+    } catch (Exception e) {
+      return "";
+    } finally {
+      android.os.Binder.restoreCallingIdentity(token);
+    }
+  }
+
   public synchronized void stopKeys() {
+    focusMode(false);
     if (reader != null) reader.destroy();
     reader = null;
   }
 
   public synchronized void destroy() {
+    focusMode(false);
     if (reader != null) reader.destroy();
     clear();
     System.exit(0);

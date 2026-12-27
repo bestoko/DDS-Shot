@@ -4,11 +4,11 @@ android {
     compileSdk = 36
     buildToolsVersion = "35.0.0"
     defaultConfig {
-        applicationId = "io.github.bestoko.ddsshot"
+        applicationId = "io.github.bestoko.ddsshot.enhanced"
         minSdk = 30
         targetSdk = 34
-        versionCode = 24
-        versionName = "2.0.4"
+        versionCode = 25
+        versionName = "2.1.0-dev"
     }
     buildFeatures { aidl = true }
     compileOptions {
