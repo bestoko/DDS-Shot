@@ -4,7 +4,14 @@
 
 在 **ANBERNIC RG DDS** 上，短按 AI 键截图，长按 2 秒保存刚刚发生的 30 秒。支持 Shizuku 普通 Shell 模式，无需 Root、KeyPatch 或 LSPosed。首次使用需授权并开启快捷操作和即时回录。
 
-[下载最新签名 APK](https://github.com/bestoko/DDS-Shot/releases/latest) · [安装与使用](#安装与使用) · [画质实测](tests/grid/README.md)
+[下载普通版签名 APK](https://github.com/bestoko/DDS-Shot/releases/latest) · [安装与使用](#安装与使用) · [画质实测](tests/grid/README.md)
+
+> [!TIP]
+> **切换到 [DDS Shot Enhanced 增强版](https://github.com/bestoko/DDS-Shot/tree/codex/dds-shot-enhanced) 需要 KernelSU。** 增强版可在截图时保持模拟器焦点，减少 Eden Duo 等模拟器因失焦而暂停的情况，还支持自动识别常见模拟器的回录白名单。
+>
+> 尚未安装 KernelSU？请先查看 [RG-DDS-Root 教程](https://github.com/bestoko/RG-DDS-Root)。如果打算继续使用 Shizuku，按本页说明安装普通版即可。
+>
+> 切换前请关闭普通版的 AI 键快捷操作和即时回录，再[下载同一版本的增强版 APK 和模块 ZIP](https://github.com/bestoko/DDS-Shot/releases/tag/enhanced-v2.1.1)。安装 APK 后，在 KernelSU 中安装 ZIP 并重启掌机。打开增强版，确认状态显示 **KSU**，再开启快捷操作。
 
 > [!IMPORTANT]
 > 即时回录默认关闭。开启后，即使离开游戏，缓存也会继续记录所选屏幕和允许采集的媒体声音。分享前请检查两屏内容，用完可在「录屏」关闭回录。

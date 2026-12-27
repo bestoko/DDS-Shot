@@ -4,7 +4,14 @@
 
 Tap the AI key on your **ANBERNIC RG DDS** for a screenshot. Hold it for two seconds to save the last 30 seconds. Standard Shizuku shell privileges are enough. Enable shortcuts and instant replay after granting access. No root, KeyPatch or LSPosed required.
 
-[Download the signed APK](https://github.com/bestoko/DDS-Shot/releases/latest) · [Setup](#setup) · [Quality tests in Chinese](tests/grid/README.md)
+[Download the signed APK (standard edition)](https://github.com/bestoko/DDS-Shot/releases/latest) · [Setup](#setup) · [Quality tests in Chinese](tests/grid/README.md)
+
+> [!TIP]
+> **[DDS Shot Enhanced](https://github.com/bestoko/DDS-Shot/blob/codex/dds-shot-enhanced/README_EN.md) requires KernelSU for its enhanced features.** It keeps emulators such as Eden Duo in focus during screenshots to prevent pauses. Its replay allowlist also recognizes common emulators automatically.
+>
+> See the [RG-DDS-Root guide](https://github.com/bestoko/RG-DDS-Root) to set up KernelSU. To keep using Shizuku, follow the standard edition instructions on this page.
+>
+> Before switching, turn off AI key shortcuts and instant replay in the standard edition. [Download the Enhanced APK and module ZIP from the same release](https://github.com/bestoko/DDS-Shot/releases/tag/enhanced-v2.1.1). Install the APK, install the ZIP through KernelSU, then reboot the handheld. Open Enhanced and check that it shows **KSU** before enabling shortcuts.
 
 > [!IMPORTANT]
 > Instant replay is off by default. While enabled, it also buffers the selected screens and supported media audio outside games. Review both screens before sharing and turn replay off in **Video** when finished.
